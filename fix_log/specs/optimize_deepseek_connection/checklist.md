@@ -1,5 +1,0 @@
-- [ ] `server.ts` has `/api/deepseek/chat` endpoint
-- [ ] DeepSeek proxy waits at least 120s (target 180s) before timing out
-- [ ] `src/services/aiService.ts` calls local `/api/deepseek/chat` instead of external API
-- [ ] `testConnection` for DeepSeek returns success via the proxy
-- [ ] Run log shows successful DeepSeek calls via the new endpoint

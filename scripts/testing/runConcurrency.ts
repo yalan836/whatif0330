@@ -38,6 +38,8 @@ export async function runConcurrency(baseUrl: string) {
     let successCount = 0;
     let failCount = 0;
     let completed = 0;
+    let totalRetries = 0;
+    let rateLimitedCount = 0;
     const latencies: number[] = [];
     const startedAt = Date.now();
     let counter = 0;
@@ -48,8 +50,10 @@ export async function runConcurrency(baseUrl: string) {
         if (index >= REQUEST_LIMIT) return;
         if (Date.now() - startedAt > WINDOW_MS) return;
         const payload = buildPayload();
-        const result = await callTextEndpoint(baseUrl, payload, 1);
+        const result = await callTextEndpoint(baseUrl, payload, 2);
         completed += 1;
+        totalRetries += result.retryCount;
+        rateLimitedCount += result.rateLimitedHits;
         if (result.ok) {
           successCount += 1;
           latencies.push(result.durationMs);
@@ -65,7 +69,7 @@ export async function runConcurrency(baseUrl: string) {
           success: result.ok,
           input_tokens: Number(result.json?.inputTokens || 0),
           output_tokens: Number(result.json?.outputTokens || 0),
-          error_type: result.ok ? "" : String(result.json?.error || `HTTP_${result.status}`),
+          error_type: result.ok ? "" : result.errorType,
           retry_count: result.retryCount,
           chapter: 1,
           round: 1,
@@ -81,6 +85,8 @@ export async function runConcurrency(baseUrl: string) {
       total_requests: completed,
       success_count: successCount,
       fail_count: failCount,
+      total_retries: totalRetries,
+      rate_limited_count: rateLimitedCount,
       throughput_rps: (completed / elapsedSeconds).toFixed(4),
       p50_ms: percentile(latencies, 0.5).toFixed(2),
       p95_ms: percentile(latencies, 0.95).toFixed(2),
@@ -91,7 +97,7 @@ export async function runConcurrency(baseUrl: string) {
 
   writeCsv(
     concurrencyCsvPath,
-    ["run_id", "concurrency", "total_requests", "success_count", "fail_count", "throughput_rps", "p50_ms", "p95_ms", "p99_ms"],
+    ["run_id", "concurrency", "total_requests", "success_count", "fail_count", "total_retries", "rate_limited_count", "throughput_rps", "p50_ms", "p95_ms", "p99_ms", "avg_ms"],
     rows
   );
   return rows;

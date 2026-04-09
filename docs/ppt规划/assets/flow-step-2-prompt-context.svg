@@ -1,8 +1,0 @@
-﻿<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'>
-  <rect width='1600' height='900' fill='#F6F8FA'/>
-  <rect x='56' y='56' width='1488' height='788' rx='24' fill='#FFFFFF' stroke='#D0D7DE' stroke-width='4'/>
-  <text x='800' y='230' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='54' fill='#1F2328'>核心交互工作流步骤图占位</text>
-  <text x='800' y='340' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='36' fill='#0969DA'>flow-step-2-prompt-context.svg</text>
-  <text x='800' y='450' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='30' fill='#57606A'>后续替换为真实逻辑框图（保持文件名不变）</text>
-  <text x='800' y='560' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='28' fill='#8250DF'>右下角预留运行视频位：video-slot-step-X</text>
-</svg>

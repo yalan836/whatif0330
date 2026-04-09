@@ -3,8 +3,9 @@ import { runConcurrency } from "./runConcurrency";
 import { runAblation } from "./runAblation";
 import { runRegression } from "./runRegression";
 import { initSurveyTemplate } from "./initSurveyTemplate";
-import { ensureTestingResultDir, summaryNotesPath } from "./lib/paths";
+import { ensureTestingResultDir, regressionCsvPath, summaryNotesPath } from "./lib/paths";
 import { effectSizeCohenD, iqr, mean, median, welchTTestApprox } from "./lib/stats";
+import { readCsv } from "./lib/csv";
 
 function getBaseUrl() {
   return process.env.TEST_BASE_URL || "http://localhost:3000";
@@ -17,16 +18,19 @@ function buildSummary(
   surveyCount: number
 ) {
   const lines: string[] = [];
+  const judgeProvider = process.env.TEST_JUDGE_PROVIDER || "qwen";
+  const judgeModel = process.env.TEST_JUDGE_MODEL || "qwen-plus";
   lines.push("# Testing Summary Notes");
   lines.push("");
   lines.push("- 执行范围：P0+P1（并发1/2/4/8/16、A/B/Proposed每组30、回归8类每类10、问卷模板20份）。");
   lines.push("- 统计门槛：样本<20仅描述统计；样本>=20报告 p 值 + 95% CI；样本不平衡优先效应量与区间。");
+  lines.push(`- 独立 Judge：${judgeProvider}/${judgeModel}（DashScope OpenAI-compatible API）。`);
   lines.push("");
 
   lines.push("## 1) Concurrency");
   for (const row of concurrencyRows) {
     lines.push(
-      `- 并发 ${row.concurrency}：total=${row.total_requests}, success=${row.success_count}, fail=${row.fail_count}, throughput=${row.throughput_rps} rps, p95=${row.p95_ms}ms`
+      `- 并发 ${row.concurrency}：total=${row.total_requests}, success=${row.success_count}, fail=${row.fail_count}, retries=${row.total_retries || 0}, rateLimited=${row.rate_limited_count || 0}, throughput=${row.throughput_rps} rps, p95=${row.p95_ms}ms`
     );
   }
   lines.push("");
@@ -39,9 +43,16 @@ function buildSummary(
     const durations = rows.map((row) => Number(row.avg_duration_ms));
     const success = rows.map((row) => Number(row.success_rate));
     const drift = rows.map((row) => Number(row.drift_flag));
+    const judgeSuccess = rows.map((row) => Number(row.judge_success));
+    const coherence = rows
+      .map((row) => Number(row.coherence_score_1_5))
+      .filter((value) => Number.isFinite(value) && value > 0);
+    const persona = rows
+      .map((row) => Number(row.persona_retention_score_1_5))
+      .filter((value) => Number.isFinite(value) && value > 0);
     groupDurations[groupName] = durations;
     lines.push(
-      `- ${groupName} (n=${rows.length})：均值=${mean(durations).toFixed(2)}ms, 中位数=${median(durations).toFixed(2)}ms, IQR=${iqr(durations).toFixed(2)}, 成功率=${(mean(success) * 100).toFixed(2)}%, 漂移率=${(mean(drift) * 100).toFixed(2)}%`
+      `- ${groupName} (n=${rows.length})：均值=${mean(durations).toFixed(2)}ms, 中位数=${median(durations).toFixed(2)}ms, IQR=${iqr(durations).toFixed(2)}, 成功率=${(mean(success) * 100).toFixed(2)}%, 漂移率=${(mean(drift) * 100).toFixed(2)}%, Judge成功率=${(mean(judgeSuccess) * 100).toFixed(2)}%, 连贯性=${coherence.length ? mean(coherence).toFixed(2) : "NA"}, 人设保持=${persona.length ? mean(persona).toFixed(2) : "NA"}`
     );
   }
 
@@ -83,8 +94,14 @@ function buildSummary(
   lines.push("");
   lines.push("## 5) Limitations");
   lines.push("- 若 API Key 未配置或配额不足，成功率会下降，统计结果需结合错误类型解读。");
+  lines.push("- 并发压测采用 Node/TypeScript worker + Promise.all 自建实现，结果反映当前 backoff 与配额约束下的工程表现。");
+  lines.push(`- LLM-as-a-Judge 由独立千问模型 ${judgeModel} 执行，用于补足语义层信号，不替代人工黄金标准。`);
   lines.push("- 回归触发采用接口级近似路径，覆盖稳定性优先于前端交互细节。");
   return lines.join("\n");
+}
+
+function shouldSkipRegression() {
+  return process.env.TEST_SKIP_REGRESSION === "1";
 }
 
 async function main() {
@@ -92,7 +109,7 @@ async function main() {
   const baseUrl = getBaseUrl();
   const concurrencyRows = await runConcurrency(baseUrl);
   const ablationRows = await runAblation(baseUrl);
-  const regressionRows = await runRegression(baseUrl);
+  const regressionRows = shouldSkipRegression() ? readCsv(regressionCsvPath) : await runRegression(baseUrl);
   const surveyCount = initSurveyTemplate();
   const summary = buildSummary(concurrencyRows, ablationRows, regressionRows, surveyCount);
   fs.writeFileSync(summaryNotesPath, `${summary}\n`, "utf8");
