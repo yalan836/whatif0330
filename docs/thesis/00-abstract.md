@@ -1,8 +1,5 @@
 # 00 Abstract
 
-## 章节目标
-- 提供论文目标、方法与关键发现的高度浓缩总结。
-
 ## 中文摘要
 本研究围绕 What-if 多模态互动叙事系统，聚焦“高自由度多轮输入下如何维持系统闭环稳定与叙事一致性”这一研究问题。本文将互动叙事中的长期上下文管理问题与 Web 应用工程中的可观测、可恢复和可验证要求结合起来，把“文本生成—状态更新—图像/视频反馈—日志追踪”组织为一条可检验的系统闭环；在方法上，提出并实现了动态记忆流与启发式检索相结合的上下文治理方案，用于缓解上下文膨胀与叙事漂移。研究采用定量为主、定性为辅的混合方法：定量部分基于并发压测、A/B/Proposed 对照实验与问题簇回归复测；定性部分基于失败样本复盘与用户测试访谈。
 
@@ -14,7 +11,3 @@ This dissertation investigates the research problem of sustaining closed-loop st
 Methodologically, the study adopts a mixed-methods design with quantitative evidence as the primary basis and qualitative interpretation as support. Quantitative evidence comes from concurrency stress tests, ablation experiments (Baseline A/B/Proposed), and regression retests for issue clusters; qualitative evidence comes from failure-case replay and user interview observations.
 
 The results show that the text mainline maintains 100% success across concurrency levels 1/2/4/8/16, with increasing throughput and controlled `p95` latency. In long-turn samples, the Proposed strategy is significantly faster than Baseline A, while no statistically significant advantage is observed over Baseline B. Regression retests indicate a “globally improved but locally unfinished” profile, with major residual risks concentrated in issues 5.3.3 and 5.3.7. Based on this evidence, the dissertation argues that the proposed system is stably usable on the text mainline and that memory-stream-based context governance has clear engineering value; however, the current evidence does not support a strong claim of full multimodal closed-loop stability. Future work should prioritize high-recurrence path convergence, user-evidence completion, and continued evidence-driven iteration.
-
-## 完成状态
-- [x] 已完成初稿
-- [x] 已与全文结果一致
