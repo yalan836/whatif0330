@@ -1,0 +1,4 @@
+- [ ] `system_instruction_length` in logs stays stable (around 2000-3000 chars) and does not double each turn.
+- [ ] Image generation blocks the UI until complete (no more race conditions).
+- [ ] User cannot click "Send" or options while an image is generating.
+- [ ] DeepSeek connection remains stable past the 5th turn.

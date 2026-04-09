@@ -1,0 +1,9 @@
+﻿<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900'>
+  <rect width='1600' height='900' fill='#F7F8FA'/>
+  <rect x='60' y='60' width='1480' height='780' rx='28' fill='#FFFFFF' stroke='#D0D7DE' stroke-width='4'/>
+  <text x='800' y='260' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='54' fill='#1F2328'>Figure 6-5</text>
+  <text x='800' y='380' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='36' fill='#0969DA'>来源：06 Implementation / 6.1</text>
+  <text x='800' y='500' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='34' fill='#57606A'>待根据 Mermaid 或最终 PDF 导出高清图</text>
+  <text x='800' y='620' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='30' fill='#8250DF'>当前文件为占位素材，不代表最终答辩成图</text>
+  <text x='800' y='720' text-anchor='middle' font-family='Microsoft YaHei, Segoe UI, Arial' font-size='26' fill='#656D76'>fig-6-5-state-mapping.svg</text>
+</svg>
