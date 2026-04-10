@@ -60,7 +60,13 @@ export function effectSizeCohenD(a: number[], b: number[]) {
 
 export function welchTTestApprox(a: number[], b: number[]) {
   if (a.length < 2 || b.length < 2) {
-    return { pValue: null as number | null, ci95: null as [number, number] | null, meanDiff: mean(a) - mean(b) };
+    return {
+      pValue: null as number | null,
+      ci95: null as [number, number] | null,
+      meanDiff: mean(a) - mean(b),
+      tValue: null as number | null,
+      df: null as number | null,
+    };
   }
   const ma = mean(a);
   const mb = mean(b);
@@ -68,10 +74,23 @@ export function welchTTestApprox(a: number[], b: number[]) {
   const vb = variance(b);
   const se = Math.sqrt(va / a.length + vb / b.length);
   if (se < 1e-9) {
-    return { pValue: null as number | null, ci95: [0, 0] as [number, number], meanDiff: ma - mb };
+    return {
+      pValue: null as number | null,
+      ci95: [0, 0] as [number, number],
+      meanDiff: ma - mb,
+      tValue: 0,
+      df: null as number | null,
+    };
   }
   const t = (ma - mb) / se;
+  const aTerm = va / a.length;
+  const bTerm = vb / b.length;
+  const numerator = (aTerm + bTerm) ** 2;
+  const denominator =
+    (aTerm ** 2) / Math.max(1, a.length - 1) +
+    (bTerm ** 2) / Math.max(1, b.length - 1);
+  const df = denominator < 1e-12 ? null : numerator / denominator;
   const pValue = 2 * (1 - normalCdf(Math.abs(t)));
   const ci95: [number, number] = [ma - mb - 1.96 * se, ma - mb + 1.96 * se];
-  return { pValue, ci95, meanDiff: ma - mb };
+  return { pValue, ci95, meanDiff: ma - mb, tValue: t, df };
 }

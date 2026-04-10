@@ -2,13 +2,16 @@ import { GoogleGenAI } from "@google/genai";
 import { Message } from "@/src/types";
 import { createRequestContext, logServer, respondError, respondJson } from "@/src/server/logger";
 
-type ExperimentGroup = "baseline_a" | "baseline_b" | "proposed";
+type ExperimentGroup = "baseline_a" | "baseline_b" | "baseline_c" | "proposed";
 type TextProvider = "gemini" | "deepseek";
 
 type TextRequest = {
   provider?: TextProvider;
   model?: string;
   apiKey?: string;
+  embeddingApiKey?: string;
+  embeddingModel?: string;
+  embeddingBaseUrl?: string;
   messages: Message[];
   systemInstruction: string;
   contextLimit: number;
@@ -35,26 +38,112 @@ function computeImportanceScore(message: Message, lastUserMessage: Message | und
   return relevance * 0.6 + recency * 0.25 + roleWeight * 0.15;
 }
 
-function buildMessagesByExperiment(body: TextRequest) {
+function normalizeEmbeddingText(input: string) {
+  return input.replace(/\s+/g, " ").trim().slice(0, 1200);
+}
+
+function extractEmbeddingValues(item: any) {
+  const vector = Array.isArray(item?.embedding)
+    ? item.embedding
+    : Array.isArray(item?.values)
+      ? item.values
+      : Array.isArray(item?.vector)
+        ? item.vector
+        : Array.isArray(item)
+          ? item
+          : [];
+  if (!Array.isArray(vector)) return [];
+  return vector.map((value: unknown) => Number(value)).filter((value: number) => Number.isFinite(value));
+}
+
+function computeCosineSimilarity(left: number[], right: number[]) {
+  if (left.length === 0 || right.length === 0 || left.length !== right.length) return -1;
+  let dot = 0;
+  let leftNorm = 0;
+  let rightNorm = 0;
+  for (let i = 0; i < left.length; i++) {
+    dot += left[i] * right[i];
+    leftNorm += left[i] * left[i];
+    rightNorm += right[i] * right[i];
+  }
+  if (leftNorm === 0 || rightNorm === 0) return -1;
+  return dot / (Math.sqrt(leftNorm) * Math.sqrt(rightNorm));
+}
+
+async function embedTexts(texts: string[], apiKey: string, model: string, baseUrl: string) {
+  const batchSize = 10;
+  const vectors: number[][] = [];
+  for (let i = 0; i < texts.length; i += batchSize) {
+    const batchTexts = texts.slice(i, i + batchSize);
+    const response = await fetch(`${baseUrl.replace(/\/$/, "")}/embeddings`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        input: batchTexts,
+        encoding_format: "float",
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok || data?.error) {
+      throw new Error(data?.error?.message || data?.message || `Embedding HTTP ${response.status}`);
+    }
+    const rawEmbeddings = Array.isArray(data?.data) ? data.data : [];
+    vectors.push(...rawEmbeddings.map((item: unknown) => extractEmbeddingValues(item)));
+  }
+  if (vectors.length !== texts.length || vectors.some((vector) => vector.length === 0)) {
+    throw new Error("Failed to generate embeddings for baseline_c retrieval");
+  }
+  return vectors;
+}
+
+async function selectEmbeddingRelevantMessages(
+  candidateHistorical: Message[],
+  lastUserMessage: Message,
+  ragLimit: number,
+  embeddingApiKey: string,
+  embeddingModel: string,
+  embeddingBaseUrl: string
+) {
+  const embeddingInputs = [
+    normalizeEmbeddingText(lastUserMessage.content),
+    ...candidateHistorical.map((message) => normalizeEmbeddingText(message.content)),
+  ];
+  const [queryVector, ...messageVectors] = await embedTexts(embeddingInputs, embeddingApiKey, embeddingModel, embeddingBaseUrl);
+  return candidateHistorical
+    .map((message, index) => ({
+      message,
+      score: computeCosineSimilarity(queryVector, messageVectors[index] || []),
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, ragLimit)
+    .sort((a, b) => a.message.timestamp - b.message.timestamp)
+    .map((item) => item.message);
+}
+
+async function buildMessagesByExperiment(body: TextRequest) {
   const experimentGroup: ExperimentGroup = body.experimentGroup || "baseline_b";
   const safeContextLimit = Math.max(1, body.contextLimit || 1);
   const safeRagLimit = Math.max(0, body.ragLimit || 0);
   const totalMessages = body.messages.length;
   const lastUserMessage = body.messages.filter((m) => m.role === "user").pop();
+  const recentMessages = body.messages.slice(-safeContextLimit);
   if (experimentGroup === "baseline_a") {
     return {
       experimentGroup,
-      combinedMessages: [...body.messages],
+      combinedMessages: [...recentMessages],
       retrievalMetadata: {
-        strategy: "full_history",
+        strategy: "naive_sliding_window",
         relevantCount: 0,
-        recentCount: totalMessages,
+        recentCount: recentMessages.length,
       },
     };
   }
 
-  const recentMessages = body.messages.slice(-safeContextLimit);
-  let candidateHistorical = body.messages.slice(0, Math.max(0, totalMessages - safeContextLimit));
+  const candidateHistorical = body.messages.slice(0, Math.max(0, totalMessages - safeContextLimit));
   if (!lastUserMessage || candidateHistorical.length === 0) {
     return {
       experimentGroup,
@@ -77,6 +166,33 @@ function buildMessagesByExperiment(body: TextRequest) {
       combinedMessages: [...relevantMessages, ...recentMessages],
       retrievalMetadata: {
         strategy: "recency_relevance",
+        relevantCount: relevantMessages.length,
+        recentCount: recentMessages.length,
+      },
+    };
+  }
+
+  if (experimentGroup === "baseline_c") {
+    const embeddingApiKey = body.embeddingApiKey?.trim() || process.env.DASHSCOPE_API_KEY || "";
+    const embeddingModel = body.embeddingModel?.trim() || "text-embedding-v4";
+    const embeddingBaseUrl = body.embeddingBaseUrl?.trim() || "https://dashscope.aliyuncs.com/compatible-mode/v1";
+    if (!embeddingApiKey) {
+      throw new Error("DASHSCOPE_API_KEY is required for baseline_c embedding retrieval");
+    }
+    const relevantMessages = await selectEmbeddingRelevantMessages(
+      candidateHistorical,
+      lastUserMessage,
+      safeRagLimit,
+      embeddingApiKey,
+      embeddingModel,
+      embeddingBaseUrl
+    );
+    return {
+      experimentGroup,
+      combinedMessages: [...relevantMessages, ...recentMessages],
+      retrievalMetadata: {
+        strategy: "embedding_semantic",
+        embeddingModel,
         relevantCount: relevantMessages.length,
         recentCount: recentMessages.length,
       },
@@ -124,7 +240,7 @@ export async function POST(req: Request) {
 
   try {
     const body = requestBody || ((await req.json()) as TextRequest);
-    const { experimentGroup, combinedMessages, retrievalMetadata } = buildMessagesByExperiment(body);
+    const { experimentGroup, combinedMessages, retrievalMetadata } = await buildMessagesByExperiment(body);
     const selectedProvider: TextProvider = body.provider === "deepseek" ? "deepseek" : provider;
     const apiStartedAt = Date.now();
     if (selectedProvider === "deepseek") {

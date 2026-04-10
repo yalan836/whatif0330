@@ -11,6 +11,12 @@ function getBaseUrl() {
   return process.env.TEST_BASE_URL || "http://localhost:3000";
 }
 
+function formatPValue(pValue: number | null) {
+  if (pValue === null || !Number.isFinite(pValue)) return "NA";
+  if (pValue < 0.001) return "p < 0.001";
+  return `p = ${pValue.toFixed(3)}`;
+}
+
 function buildSummary(
   concurrencyRows: Array<Record<string, unknown>>,
   ablationRows: Array<Record<string, unknown>>,
@@ -22,8 +28,8 @@ function buildSummary(
   const judgeModel = process.env.TEST_JUDGE_MODEL || "qwen-plus";
   lines.push("# Testing Summary Notes");
   lines.push("");
-  lines.push("- 执行范围：P0+P1（并发1/2/4/8/16、A/B/Proposed每组30、回归8类每类10、问卷模板20份）。");
-  lines.push("- 统计门槛：样本<20仅描述统计；样本>=20报告 p 值 + 95% CI；样本不平衡优先效应量与区间。");
+  lines.push("- 执行范围：P0+P1（并发1/2/4/8/16、A/B/C/Proposed每组30、回归8类每类10、问卷模板20份）。");
+  lines.push("- 统计门槛：样本<20仅描述统计；样本>=20报告 Welch 独立样本 t 检验近似、p 值、95% CI 与效应量；样本不平衡优先效应量与区间。");
   lines.push(`- 独立 Judge：${judgeProvider}/${judgeModel}（DashScope OpenAI-compatible API）。`);
   lines.push("");
 
@@ -36,7 +42,7 @@ function buildSummary(
   lines.push("");
 
   lines.push("## 2) Ablation");
-  const groupNames = ["Baseline A", "Baseline B", "Proposed"];
+  const groupNames = ["Baseline A", "Baseline B", "Baseline C", "Proposed"];
   const groupDurations: Record<string, number[]> = {};
   for (const groupName of groupNames) {
     const rows = ablationRows.filter((row) => row.group === groupName);
@@ -59,6 +65,7 @@ function buildSummary(
   const pairings: Array<[string, string]> = [
     ["Proposed", "Baseline A"],
     ["Proposed", "Baseline B"],
+    ["Proposed", "Baseline C"],
   ];
   lines.push("");
   lines.push("### 推断统计");
@@ -70,7 +77,7 @@ function buildSummary(
     if (nMin >= 20) {
       const t = welchTTestApprox(a, b);
       lines.push(
-        `- ${left} vs ${right}：p=${t.pValue === null ? "NA" : t.pValue.toFixed(4)}, 95%CI=${t.ci95 ? `[${t.ci95[0].toFixed(2)}, ${t.ci95[1].toFixed(2)}]` : "NA"}, d=${effect.toFixed(4)}`
+        `- ${left} vs ${right}：Welch t(${t.df === null ? "NA" : t.df.toFixed(2)})=${t.tValue === null ? "NA" : t.tValue.toFixed(3)}, ${formatPValue(t.pValue)}, 95%CI=${t.ci95 ? `[${t.ci95[0].toFixed(2)}, ${t.ci95[1].toFixed(2)}]` : "NA"}, d=${effect.toFixed(4)}`
       );
     } else {
       lines.push(`- ${left} vs ${right}：样本不足20，仅报告效应量 d=${effect.toFixed(4)}。`);

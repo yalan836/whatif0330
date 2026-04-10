@@ -41,14 +41,14 @@ export async function runConcurrency(baseUrl: string) {
     let totalRetries = 0;
     let rateLimitedCount = 0;
     const latencies: number[] = [];
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     let counter = 0;
 
     const worker = async () => {
       while (true) {
         const index = counter++;
         if (index >= REQUEST_LIMIT) return;
-        if (Date.now() - startedAt > WINDOW_MS) return;
+        if (performance.now() - startedAt > WINDOW_MS) return;
         const payload = buildPayload();
         const result = await callTextEndpoint(baseUrl, payload, 2);
         completed += 1;
@@ -78,7 +78,7 @@ export async function runConcurrency(baseUrl: string) {
     };
 
     await Promise.all(Array.from({ length: concurrency }).map(() => worker()));
-    const elapsedSeconds = Math.max(1, (Date.now() - startedAt) / 1000);
+    const elapsedSeconds = Math.max(1, (performance.now() - startedAt) / 1000);
     rows.push({
       run_id: runId,
       concurrency,

@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { writeCsv } from "./lib/csv";
+import { readCsv, writeCsv } from "./lib/csv";
 import { callTextEndpoint, createId, TextCallPayload, TextExperimentGroup } from "./lib/httpClient";
 import { appendUnifiedEvent } from "./lib/unifiedLog";
 import { ablationCsvPath, ensureTestingResultDir } from "./lib/paths";
@@ -8,10 +8,11 @@ import { mean, percentile } from "./lib/stats";
 const GROUPS: Array<{ label: string; key: TextExperimentGroup }> = [
   { label: "Baseline A", key: "baseline_a" },
   { label: "Baseline B", key: "baseline_b" },
+  { label: "Baseline C", key: "baseline_c" },
   { label: "Proposed", key: "proposed" },
 ];
 const SAMPLE_PER_GROUP = 30;
-const LONG_ROUNDS = 22;
+const LONG_ROUNDS = 40;
 
 type JudgeScores = {
   coherenceScore: number | null;
@@ -155,7 +156,9 @@ async function runJudge(
         {
           role: "system",
           content:
-            "你是互动叙事评审器。请仅输出JSON对象，字段为 coherence_score_1_5、persona_retention_score_1_5、rationale。分数范围1到5，1表示很差，5表示很好。",
+            "你是互动叙事评审器。请仅输出JSON对象，字段为 coherence_score_1_5、persona_retention_score_1_5、rationale。" +
+            "coherence_score_1_5 的评分锚点为：1=存在致命事实冲突或剧情断裂；2=连贯性较差且存在明显矛盾；3=基本可理解但存在跳跃或承接不足；4=整体连贯，仅有轻微不自然；5=因果连续、上下文承接自然。" +
+            "persona_retention_score_1_5 的评分锚点为：1=角色行为或口吻严重背离；2=存在明显人设漂移；3=大体符合但偶有偏移；4=人设较稳定；5=角色设定、行为与口吻高度一致。",
         },
         {
           role: "user",
@@ -213,11 +216,23 @@ async function runJudge(
 export async function runAblation(baseUrl: string) {
   ensureTestingResultDir();
   const rows: Array<Record<string, unknown>> = [];
+  const requestedGroups = new Set(
+    (process.env.TEST_ABLATION_GROUPS || "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const enabledGroups = requestedGroups.size
+    ? GROUPS.filter((group) => requestedGroups.has(group.key) || requestedGroups.has(group.label.toLowerCase()))
+    : GROUPS;
   const provider: TextCallPayload["provider"] = (process.env.TEST_PROVIDER || "deepseek").toLowerCase() === "gemini" ? "gemini" : "deepseek";
   const model = provider === "deepseek" ? (process.env.TEST_MODEL || "deepseek-chat") : (process.env.TEST_MODEL || "gemini-3-flash-preview");
   const apiKey = provider === "deepseek" ? (process.env.DEEPSEEK_API_KEY || "") : (process.env.GEMINI_API_KEY || "");
+  const embeddingApiKey = process.env.TEST_EMBEDDING_API_KEY || process.env.DASHSCOPE_API_KEY || "";
+  const embeddingModel = process.env.TEST_EMBEDDING_MODEL || "text-embedding-v4";
+  const embeddingBaseUrl = process.env.TEST_EMBEDDING_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
-  for (const group of GROUPS) {
+  for (const group of enabledGroups) {
     for (let i = 0; i < SAMPLE_PER_GROUP; i++) {
       const sessionId = createId(`ablation_${group.key}_${i + 1}`);
       const messages = buildLongRoundMessages(LONG_ROUNDS);
@@ -225,8 +240,11 @@ export async function runAblation(baseUrl: string) {
         provider,
         model,
         apiKey,
+        embeddingApiKey,
+        embeddingModel,
+        embeddingBaseUrl,
         systemInstruction: "输出JSON对象，字段包含narrative、options、state_delta。",
-        contextLimit: group.key === "baseline_a" ? 999 : 15,
+        contextLimit: 15,
         ragLimit: group.key === "baseline_a" ? 0 : 5,
         experimentGroup: group.key,
         messages,
@@ -281,13 +299,20 @@ export async function runAblation(baseUrl: string) {
     }
   }
 
-  const groupedRows = GROUPS.map((group) => rows.filter((row) => row.group === group.label));
+  const groupedRows = enabledGroups.map((group) => rows.filter((row) => row.group === group.label));
   for (const list of groupedRows) {
     const durations = list.map((row) => Number(row.avg_duration_ms));
     for (const row of list) {
       row.p95_duration_ms = percentile(durations, 0.95).toFixed(2);
     }
   }
+
+  const rowsToWrite = requestedGroups.size
+    ? [
+        ...readCsv(ablationCsvPath).filter((row) => !enabledGroups.some((group) => row.group === group.label)),
+        ...rows,
+      ]
+    : rows;
 
   writeCsv(
     ablationCsvPath,
@@ -307,7 +332,7 @@ export async function runAblation(baseUrl: string) {
       "judge_success",
       "judge_duration_ms",
     ],
-    rows
+    rowsToWrite
   );
-  return rows;
+  return rowsToWrite;
 }

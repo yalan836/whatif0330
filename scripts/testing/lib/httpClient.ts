@@ -1,9 +1,12 @@
-export type TextExperimentGroup = "baseline_a" | "baseline_b" | "proposed";
+export type TextExperimentGroup = "baseline_a" | "baseline_b" | "baseline_c" | "proposed";
 
 export interface TextCallPayload {
   provider?: "gemini" | "deepseek";
   model?: string;
   apiKey?: string;
+  embeddingApiKey?: string;
+  embeddingModel?: string;
+  embeddingBaseUrl?: string;
   messages: Array<{ id: string; role: "user" | "assistant" | "system"; content: string; timestamp: number }>;
   systemInstruction: string;
   contextLimit: number;
@@ -60,11 +63,11 @@ export async function callTextEndpoint(
   const endpoint = `${baseUrl}/api/ai/text`;
   let retryCount = 0;
   let lastError: unknown = null;
-  const startedAt = Date.now();
+  const startedAt = performance.now();
   let rateLimitedHits = 0;
 
   while (retryCount <= maxRetries) {
-    const requestStart = Date.now();
+    const requestStart = performance.now();
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -90,7 +93,7 @@ export async function callTextEndpoint(
         return {
           ok: true,
           status: response.status,
-          durationMs: Date.now() - requestStart,
+          durationMs: performance.now() - requestStart,
           json,
           sessionId,
           traceId,
@@ -108,7 +111,7 @@ export async function callTextEndpoint(
         return {
           ok: false,
           status: response.status,
-          durationMs: Date.now() - requestStart,
+          durationMs: performance.now() - requestStart,
           json,
           sessionId,
           traceId,
@@ -133,7 +136,7 @@ export async function callTextEndpoint(
         return {
           ok: false,
           status: 0,
-          durationMs: Date.now() - startedAt,
+          durationMs: performance.now() - startedAt,
           json: { error: errorType, lastError: String(lastError) },
           sessionId,
           traceId,
@@ -151,7 +154,7 @@ export async function callTextEndpoint(
   return {
     ok: false,
     status: 0,
-    durationMs: Date.now() - startedAt,
+    durationMs: performance.now() - startedAt,
     json: { error: "Unknown failure", lastError: String(lastError) },
     sessionId,
     traceId,
