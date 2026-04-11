@@ -29,7 +29,7 @@
 - Chapter 05 Implementation
 - 5.1 Implementation Details
 - 5.2 Development Environment and Tools
-- 5.3 面向高可用目标的系统鲁棒性增强实现
+- 5.3 Engineering Stability Baseline
 - Chapter 06 Testing
 - 6.1 Evaluation Strategy
 - 6.2 Evaluation Environment and Evidence Sources
@@ -57,9 +57,7 @@
 - Figure 4-1. System architecture linking frontend orchestration, backend route handlers, and external multimodal services.
 - Figure 4-2. Runtime interface mapped to narrative history, player input, and store-driven state panels.
 - Figure 4-3. Core interaction workflow with state-priority prompting, structured update validation, and graceful multimodal fallback.
-- Figure 4-4. UI/UX wireframe showing the narrative viewport, free interaction area, and state panels.
-- Figure 4-5. Dynamic memory flow retrieval with token-overlap relevance, linear recency, and role-aware weighting.
-- Figure 5-1. Implementation pipeline from configuration, interaction loop, and async multimodal completion to observability.
+- Figure 4-4. Dynamic memory flow retrieval with token-overlap relevance, linear recency, and role-aware weighting.
 - Figure 5-2. Configuration entry interface for text, image, and video model setup before runtime validation.
 - Figure 5-3. Review journey interface showing storyboard accumulation and stitched multimodal assets.
 - Figure 5-4. Single-turn interaction sequence from player action to state update and UI feedback.

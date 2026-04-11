@@ -1,0 +1,41 @@
+run_id,weight_set,sample_index,avg_duration_ms,input_tokens,output_tokens,coherence_score_1_5,persona_retention_score_1_5,success_rate
+weight_current_1775836490578_9avz7b42,Current (0.60/0.25/0.15),1,4840.87,412,134,5,5,1
+weight_current_1775836498953_kkp2zomm,Current (0.60/0.25/0.15),2,3472.86,412,90,5,5,1
+weight_current_1775836510453_cu4vr3f4,Current (0.60/0.25/0.15),3,5739.53,412,150,4,5,1
+weight_current_1775836520251_jq0959yk,Current (0.60/0.25/0.15),4,4275.15,412,118,5,5,1
+weight_current_1775836530110_2y8r1sys,Current (0.60/0.25/0.15),5,4365.96,412,133,5,5,1
+weight_current_1775836538897_ibp7hayc,Current (0.60/0.25/0.15),6,3747.30,412,102,5,5,1
+weight_current_1775836548738_m1gox1ox,Current (0.60/0.25/0.15),7,3764.37,412,86,4,5,1
+weight_current_1775836558219_rijpaftb,Current (0.60/0.25/0.15),8,3967.09,412,118,5,5,1
+weight_current_1775836569207_g0frrvdk,Current (0.60/0.25/0.15),9,4864.98,412,147,5,5,1
+weight_current_1775836580629_ojserdoa,Current (0.60/0.25/0.15),10,4913.59,412,126,4,5,1
+weight_relevance_heavy_1775836591437_bsxykr3t,Relevance-heavy (0.80/0.10/0.10),1,4299.23,398,97,5,5,1
+weight_relevance_heavy_1775836600835_nrjt03ya,Relevance-heavy (0.80/0.10/0.10),2,4033.02,398,96,5,5,1
+weight_relevance_heavy_1775836609163_ko4ocf1z,Relevance-heavy (0.80/0.10/0.10),3,3072.38,398,91,5,5,1
+weight_relevance_heavy_1775836619058_8oxz2kpu,Relevance-heavy (0.80/0.10/0.10),4,4409.75,398,121,5,5,1
+weight_relevance_heavy_1775836627742_sfjuva65,Relevance-heavy (0.80/0.10/0.10),5,3636.06,398,100,5,5,1
+weight_relevance_heavy_1775836637549_ixv5hk4w,Relevance-heavy (0.80/0.10/0.10),6,4585.12,398,122,5,5,1
+weight_relevance_heavy_1775836648501_9rngnx8s,Relevance-heavy (0.80/0.10/0.10),7,4400.97,398,108,5,5,1
+weight_relevance_heavy_1775836658057_jr1mxoky,Relevance-heavy (0.80/0.10/0.10),8,4115.34,398,115,5,5,1
+weight_relevance_heavy_1775836667013_qawjk8pp,Relevance-heavy (0.80/0.10/0.10),9,3728.68,398,98,5,5,1
+weight_relevance_heavy_1775836675971_cg2ljy8s,Relevance-heavy (0.80/0.10/0.10),10,3821.45,398,108,5,5,1
+weight_balanced_1775836685098_hxgqqbi7,Balanced (0.50/0.30/0.20),1,4223.64,412,119,5,5,1
+weight_balanced_1775836694254_tkp3tu4f,Balanced (0.50/0.30/0.20),2,4046.66,412,117,5,5,1
+weight_balanced_1775836707351_xfegw8my,Balanced (0.50/0.30/0.20),3,6294.52,412,186,5,5,1
+weight_balanced_1775836717971_0exeso92,Balanced (0.50/0.30/0.20),4,5441.76,412,149,5,5,1
+weight_balanced_1775836729464_4lj7ydpm,Balanced (0.50/0.30/0.20),5,5337.87,412,153,5,5,1
+weight_balanced_1775836738901_lbnk9a2m,Balanced (0.50/0.30/0.20),6,4225.39,412,113,5,5,1
+weight_balanced_1775836749296_2svdkdnz,Balanced (0.50/0.30/0.20),7,5096.04,412,146,5,4,1
+weight_balanced_1775836759574_rzf4pvot,Balanced (0.50/0.30/0.20),8,5019.04,412,120,5,5,1
+weight_balanced_1775836769218_fkhvzfia,Balanced (0.50/0.30/0.20),9,4232.77,412,113,5,5,1
+weight_balanced_1775836779434_k6rpdk80,Balanced (0.50/0.30/0.20),10,4368.94,412,117,5,5,1
+weight_role_adjusted_1775836786722_nx0pfzwb,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),1,2255.31,439,29,2,2,1
+weight_role_adjusted_1775836798122_7o4cmbh9,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),2,5790.67,439,142,5,5,1
+weight_role_adjusted_1775836808549_6zqw0z2s,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),3,4547.06,439,124,5,5,1
+weight_role_adjusted_1775836820859_n4im1pox,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),4,5367.39,439,148,5,5,1
+weight_role_adjusted_1775836832219_dp65h5z2,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),5,6118.31,439,183,5,5,1
+weight_role_adjusted_1775836838220_0ebn6j10,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),6,2006.82,439,23,2,2,1
+weight_role_adjusted_1775836850117_3pa5hwap,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),7,5477.99,439,166,5,5,1
+weight_role_adjusted_1775836861654_uaow20p4,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),8,5772.08,439,164,5,5,1
+weight_role_adjusted_1775836870819_jh93xwp2,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),9,3975.54,439,91,5,5,1
+weight_role_adjusted_1775836877649_v0xki4r8,Role-adjusted (0.60/0.25/0.15; 0.60/0.60/0.25),10,2345.95,439,29,2,2,1

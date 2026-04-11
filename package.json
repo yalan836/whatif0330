@@ -11,7 +11,11 @@
     "lint": "tsc --noEmit",
     "test:collect": "tsx scripts/testing/runAll.ts",
     "test:concurrency": "tsx scripts/testing/runConcurrencyMain.ts",
+    "test:concurrency:calibrate": "tsx scripts/testing/runConcurrencyCalibration.ts",
+    "test:concurrency:server": "tsx scripts/testing/runStaticTextServer.ts",
     "test:ablation": "tsx scripts/testing/runAblationMain.ts",
+    "test:drift": "tsx scripts/testing/runDriftBenchmarkMain.ts",
+    "test:weights": "tsx scripts/testing/runWeightSensitivity.ts",
     "test:regression": "tsx scripts/testing/runRegressionMain.ts",
     "test:survey:init": "tsx scripts/testing/initSurveyTemplateMain.ts"
   },

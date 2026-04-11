@@ -1,0 +1,6 @@
+run_id,endpoint_type,concurrency,total_requests,success_count,fail_count,throughput_rps,p50_ms,p95_ms,avg_ms,peak_rss_mb,peak_heap_mb,cpu_user_ms,cpu_system_ms,event_loop_max_ms
+calibration_1_1775811338631_cf7i5byo,local_static_text,1,500,500,0,1675.5190,0.47,1.06,0.59,96.79,20.87,171.00,125.00,11.71
+calibration_2_1775811338766_4eo77xpy,local_static_text,2,500,500,0,3725.8185,0.44,0.99,0.53,120.81,31.74,157.00,16.00,10.19
+calibration_4_1775811338882_e2mve17s,local_static_text,4,500,500,0,4318.9455,0.85,1.24,0.92,142.11,32.90,156.00,31.00,11.94
+calibration_8_1775811338979_dt2uc4dl,local_static_text,8,500,500,0,5171.4544,1.36,2.87,1.54,151.23,41.90,62.00,47.00,10.85
+calibration_16_1775811339088_ja8zab9s,local_static_text,16,500,500,0,4568.9848,2.92,7.55,3.47,160.14,45.97,110.00,47.00,14.11

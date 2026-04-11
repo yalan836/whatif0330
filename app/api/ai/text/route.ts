@@ -17,6 +17,12 @@ type TextRequest = {
   contextLimit: number;
   ragLimit: number;
   experimentGroup?: ExperimentGroup;
+  retrievalScoring?: {
+    relevanceWeight?: number;
+    recencyWeight?: number;
+    roleFactorWeight?: number;
+    roleWeights?: Partial<Record<Message["role"], number>>;
+  };
 };
 
 function tokenize(input: string) {
@@ -27,15 +33,32 @@ function tokenize(input: string) {
     .filter((token) => token.length > 1);
 }
 
-function computeImportanceScore(message: Message, lastUserMessage: Message | undefined, totalMessages: number, index: number) {
+function computeImportanceScore(
+  message: Message,
+  lastUserMessage: Message | undefined,
+  totalMessages: number,
+  index: number,
+  scoring?: TextRequest["retrievalScoring"]
+) {
   if (!lastUserMessage) return 0;
   const messageTokens = new Set(tokenize(message.content));
   const userTokens = tokenize(lastUserMessage.content);
   const overlap = userTokens.filter((token) => messageTokens.has(token)).length;
   const relevance = userTokens.length > 0 ? overlap / userTokens.length : 0;
   const recency = totalMessages > 1 ? index / (totalMessages - 1) : 1;
-  const roleWeight = message.role === "assistant" ? 0.55 : message.role === "user" ? 0.7 : 0.25;
-  return relevance * 0.6 + recency * 0.25 + roleWeight * 0.15;
+  const relevanceWeight = Number.isFinite(scoring?.relevanceWeight) ? Number(scoring?.relevanceWeight) : 0.6;
+  const recencyWeight = Number.isFinite(scoring?.recencyWeight) ? Number(scoring?.recencyWeight) : 0.25;
+  const roleFactorWeight = Number.isFinite(scoring?.roleFactorWeight) ? Number(scoring?.roleFactorWeight) : 0.15;
+  const roleWeights = scoring?.roleWeights || {};
+  const roleWeight =
+    typeof roleWeights[message.role] === "number"
+      ? Number(roleWeights[message.role])
+      : message.role === "assistant"
+        ? 0.55
+        : message.role === "user"
+          ? 0.7
+          : 0.25;
+  return relevance * relevanceWeight + recency * recencyWeight + roleWeight * roleFactorWeight;
 }
 
 function normalizeEmbeddingText(input: string) {
@@ -202,7 +225,7 @@ async function buildMessagesByExperiment(body: TextRequest) {
   const scored = candidateHistorical
     .map((message, index) => ({
       message,
-      score: computeImportanceScore(message, lastUserMessage, candidateHistorical.length, index),
+      score: computeImportanceScore(message, lastUserMessage, candidateHistorical.length, index, body.retrievalScoring),
     }))
     .sort((a, b) => b.score - a.score)
     .slice(0, safeRagLimit)

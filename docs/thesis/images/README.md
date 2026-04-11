@@ -31,16 +31,16 @@
 - 写作约束：图中应同时体现失败重试分支、`violated_rule` 冲突警示，以及图像/视频链路失败后的 graceful degradation，而不是仅画理想成功链路
 - 章节引用：`docs/thesis/04-technical-design.md`
 
-## Figure 4-5（动态记忆流检索机制图）素材要求
-- 建议文件名：`fig-4-5-dynamic-memory-flow.svg`
-- 存放位置：`docs/thesis/images/fig-4-5-dynamic-memory-flow.svg`
+## Figure 4-4（动态记忆流检索机制图）素材要求
+- 建议文件名：`fig-4-4-dynamic-memory-flow.svg`
+- 存放位置：`docs/thesis/images/fig-4-4-dynamic-memory-flow.svg`
 - 真实算法口径：当前项目的启发式评分来自 `app/api/ai/text/route.ts`，具体由 token overlap relevance、线性 recency 和 roleWeight 组成，权重为 `0.6 / 0.25 / 0.15`
 - 禁止误写：不要标成 embedding / cosine similarity / vector retrieval，因为当前项目并未实现这一路径
 - 图文一致性：正文会将该机制解释为实时 Web 交互、上下文预算与规则约束下的工程取舍，而不是将其包装为比语义向量检索更先进的检索方法
 - 章节引用：`docs/thesis/04-technical-design.md`
 
 ## Baseline C（向量检索基线）说明
-- 用途说明：作为 Chapter 06/07 中与 `Baseline A / B / C / Proposed` 对照框架一致的主流 RAG 检索基线，不替代 Figure 4-5 的启发式机制图
+- 用途说明：作为 Chapter 06/07 中与 `Baseline A / B / C / Proposed` 对照框架一致的主流 RAG 检索基线，不替代 Figure 4-4 的启发式机制图
 - 当前实现口径：`Baseline C` 使用独立 embedding 检索，从历史消息中按向量相似度召回 Top-5 语义相关片段，再与最近窗口共同送入文本模型
 - 写作约束：在论文中仅将其表述为“通用 embedding-based retrieval baseline”，不要误写成本文提出的方法本体
 

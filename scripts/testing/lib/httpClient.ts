@@ -12,6 +12,12 @@ export interface TextCallPayload {
   contextLimit: number;
   ragLimit: number;
   experimentGroup?: TextExperimentGroup;
+  retrievalScoring?: {
+    relevanceWeight?: number;
+    recencyWeight?: number;
+    roleFactorWeight?: number;
+    roleWeights?: Partial<Record<"user" | "assistant" | "system", number>>;
+  };
 }
 
 export interface TextCallResult {

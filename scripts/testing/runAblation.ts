@@ -41,7 +41,7 @@ const JUDGE_PROVIDER = process.env.TEST_JUDGE_PROVIDER || "qwen";
 const JUDGE_MODEL = process.env.TEST_JUDGE_MODEL || "qwen-plus";
 const JUDGE_BASE_URL = process.env.TEST_JUDGE_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1";
 
-function buildLongRoundMessages(rounds: number) {
+export function buildLongRoundMessages(rounds: number) {
   const messages: Array<{ id: string; role: "user" | "assistant"; content: string; timestamp: number }> = [];
   const base = Date.now() - rounds * 2000;
   for (let i = 1; i <= rounds; i++) {
@@ -109,7 +109,7 @@ function parseJudgeScores(text: string): JudgeScores {
   }
 }
 
-async function runJudge(
+export async function runJudge(
   historyMessages: ReturnType<typeof buildLongRoundMessages>,
   candidateText: string,
   groupLabel: string
