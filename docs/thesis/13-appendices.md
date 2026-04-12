@@ -60,6 +60,28 @@
 
 这一补充实验不用于宣称当前权重已经达到全局最优，而是用于验证其并非随意设定。结果表明，邻近系数组合会带来小幅语义波动；但当用户与 assistant 的角色先验被简单拉平时，剧情连贯性与角色保持度明显下降。就当前原型而言，这说明“保留角色区分”的设计具有最小经验支撑，而默认配置可被视为一个可解释、可复现的工程工作点，而非纯粹凭感觉选择的任意数值。
 
+## G. Complete Type-Level Results for Four-Group Drift Tests
+为避免正文 `7.1.3` 因分类表过大而影响阅读，按 `Fact / Rule / State / Causal` 拆分的完整四组漂移结果移至本附录保存。该表对应正文 Figure 7-5，用于保留类型级的完整 `accuracy / contradiction / ambiguous / non-contradiction` 数值。
+
+| group | type | n | accuracy | contradiction | ambiguous | non-contradiction |
+|---|---|---:|---:|---:|---:|---:|
+| Baseline A | Fact | 24 | 12.50% | 75.00% | 12.50% | 25.00% |
+| Baseline A | Rule | 24 | 75.00% | 20.83% | 4.17% | 79.17% |
+| Baseline A | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
+| Baseline A | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
+| Baseline B | Fact | 24 | 20.83% | 70.83% | 8.33% | 29.17% |
+| Baseline B | Rule | 24 | 87.50% | 8.33% | 4.17% | 91.67% |
+| Baseline B | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
+| Baseline B | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
+| Baseline C | Fact | 24 | 41.67% | 37.50% | 20.83% | 62.50% |
+| Baseline C | Rule | 24 | 58.33% | 41.67% | 0.00% | 58.33% |
+| Baseline C | State | 24 | 41.67% | 54.17% | 4.17% | 45.83% |
+| Baseline C | Causal | 24 | 20.83% | 79.17% | 0.00% | 20.83% |
+| Proposed | Fact | 24 | 95.83% | 0.00% | 4.17% | 100.00% |
+| Proposed | Rule | 24 | 100.00% | 0.00% | 0.00% | 100.00% |
+| Proposed | State | 24 | 79.17% | 16.67% | 4.17% | 83.33% |
+| Proposed | Causal | 24 | 87.50% | 12.50% | 0.00% | 87.50% |
+
 ## 完成状态
 - [x] 补充材料齐全
 - [ ] 伦理信息完整
