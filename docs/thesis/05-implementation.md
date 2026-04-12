@@ -19,6 +19,111 @@
 
 从结构化状态更新来看，系统并不是在前端自由文本之上“事后猜测”世界事实，而是在生成前预置严格的 JSON 骨架与类型边界，并在生成后仅消费承担状态更新职责的结构化字段。换言之，叙事文本负责提供玩家可读的结果，结构化状态负责定义系统可执行的事实；当两者发生张力时，真正写入状态容器的只能是经过解析和约束检查的结构化更新。这一机制保证了历史回忆与自由生成可以影响叙事表现，但不能越权覆写库存、地图、HP 与物理状态等硬事实。
 
+### Core Implementation Evidence
+为避免本节停留在抽象描述，下面给出与本文方法直接对应的三段核心实现代码节选。它们分别对应历史语义召回、结构化状态提交以及多模态异步回填三条关键链路。
+
+首先，向量召回并不是概念上的“后处理步骤”，而是文本路由内部的实际检索函数。系统先将当前输入与候选历史统一向量化，再按余弦相似度排序，并保留固定数量的高相关历史片段：
+
+```ts
+async function selectEmbeddingRelevantMessages(
+  candidateHistorical: Message[],
+  lastUserMessage: Message,
+  ragLimit: number,
+  embeddingApiKey: string,
+  embeddingModel: string,
+  embeddingBaseUrl: string
+) {
+  const embeddingInputs = [
+    normalizeEmbeddingText(lastUserMessage.content),
+    ...candidateHistorical.map((message) => normalizeEmbeddingText(message.content)),
+  ];
+  const [queryVector, ...messageVectors] = await embedTexts(
+    embeddingInputs,
+    embeddingApiKey,
+    embeddingModel,
+    embeddingBaseUrl
+  );
+  return candidateHistorical
+    .map((message, index) => ({
+      message,
+      score: computeCosineSimilarity(queryVector, messageVectors[index] || []),
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, ragLimit)
+    .sort((a, b) => a.message.timestamp - b.message.timestamp)
+    .map((item) => item.message);
+}
+```
+
+对应地，文本主链路并不是简单拼接全部历史，而是把召回结果与固定最近窗口合并，再作为最终上下文送入模型。这一步把“最近窗口 + 语义召回 + 固定预算”的 Proposed 机制真正接到了生成入口：
+
+```ts
+const relevantMessages = await selectEmbeddingRelevantMessages(
+  candidateHistorical,
+  lastUserMessage,
+  safeRagLimit,
+  embeddingApiKey,
+  embeddingModel,
+  embeddingBaseUrl
+);
+
+const combinedMessages = [...relevantMessages, ...recentMessages];
+```
+
+其次，系统事实并不由自由叙事文本直接决定，而是统一写入 Zustand 状态容器。模型返回结构化字段后，前端通过 `setGameState()` 提交世界规则、地图节点与历史记录，使后续界面渲染和规则判断都以同一份运行时状态为依据：
+
+```ts
+setGameState(prev => ({
+  ...prev,
+  world: { ...prev.world!, rules: data.rules },
+  mapNodes: data.map_nodes || [],
+  mapEdges: data.map_edges || [],
+  currentLocationId:
+    data.map_nodes?.find((n: any) => n.status === 'current')?.id || '',
+  history: [
+    ...prev.history,
+    {
+      id: 'start',
+      role: 'assistant',
+      content: data.scene,
+      timestamp: Date.now()
+    }
+  ]
+}));
+setOptions(data.options || []);
+```
+
+最后，多模态链路采用“先写入占位分镜，再异步补全资源”的方式运行。系统先把当前轮次的分镜条目插入 `storyboard`，随后分别等待图像生成与视频轮询，成功后再把 `imageUrl` 与 `videoUrl` 回填到对应条目中：
+
+```ts
+const newStoryboardItem: StoryboardItem = {
+  chapter: actionChapterForDisplay,
+  step: actionStepForDisplay,
+  imageUrl: currentState.currentImage,
+  text: data.narrative,
+  actionText: videoPrompt,
+  nextStaticPrompt: data.next_static_prompt,
+  videoUrl: apiSettings.videoApiKey ? 'pending' : undefined
+};
+
+setGameState(prev => ({
+  ...prev,
+  storyboard: [...prev.storyboard, newStoryboardItem]
+}));
+
+generateVideo(apiSettings, videoPrompt, firstFrameImageUrl, duration).then(videoUrl => {
+  if (videoUrl) {
+    setGameState(prev => {
+      const updatedStoryboard = [...prev.storyboard];
+      updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl };
+      return { ...prev, storyboard: updatedStoryboard, currentVideo: videoUrl };
+    });
+  }
+});
+```
+
+上述三段代码共同对应了本文实现层的核心闭环：历史事件先被语义召回并压缩回注，随后模型输出的结构化结果被提交为系统事实，最后图像与视频资源以异步回填方式补全到同一分镜记录中。也正因为这三条链路同时存在，本文的方法才不只是一个可离线比较的评测策略，而是已经落实为贯穿文本生成、状态仲裁与多模态反馈的运行时实现。
+
 ## 5.2 Development Environment and Tools
 实现环境采用统一的 JavaScript/TypeScript 工具链，以降低跨层集成复杂度。运行时以 Node.js 驱动，前后端统一在 Next.js App Router 架构下组织，状态管理与业务编排由前端控制层和集中状态容器共同完成；外部模型调用通过服务封装与路由代理分层处理，以保证鉴权边界清晰和失败路径可控。为保证复现一致性，开发与验证均在同一项目代码基线下进行，并通过结构化日志验证修复是否产生预期行为变化。
 

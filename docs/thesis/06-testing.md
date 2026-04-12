@@ -47,32 +47,33 @@ flowchart LR
 ## 6.3 Hypotheses, Metrics, and Comparison Logic
 本节采用“方法与预期”写法，不提前报告最终显著性结论。本文设定三条可检验假设，并与 RQ1–RQ3 对应：H1 检验系统是否维持端到端闭环稳定性，H2 检验不同上下文治理策略的收益差异是否可被稳定观测，H3 检验长轮次与异常路径下的系统边界是否仍然可解释。
 
-本文将核心观测量统一操作化定义如下。对于并发压测，重点关注成功率、尾部时延与退避/重试行为是否失控；其中 `throughput_rps` 仅作为描述性指标，不作为 H1 的核心因变量，也不被用于外推系统架构的绝对承载上限。
+为避免把不同评估活动混写，本节只展开两类会在第 7 章单独报告结果的测试：其一是单次文本/图像/视频响应耗时测试，用于补足并发压测之外的单请求工程代价；其二是四组漂移测试，用于比较不同上下文治理策略在事实、规则、状态与因果保持上的差异。并发压测与异常恢复复测仍是本章整体评估方案的一部分，但它们的执行边界与工件角色统一放到 `6.4` 说明，而不在本节与这两类测试混合展开。
 
-对于四组三分类漂移评测，本文将事实一致性与叙事约束保持操作化为四个最终标签：`correct`、`contradiction`、`ambiguous` 与 `non-contradiction`。这一设计的目的，是把“答对”与“没有明显答错”区分开来，从而同时观察高精度一致性与保守安全边界。
+据此，`6.3` 中的指标不再以前置混合总表的方式呈现，而是分别放入两个测试子小节中：单次响应耗时测试关注请求级时延及其随上下文累积变化的趋势；四组漂移测试关注最终判定标签与中间轮漂移信号，从而分别对应 H3 的成本边界问题与 H2 的策略收益比较。
 
-最终标签采用“程序化规则优先，独立 Judge 补充纠偏”的组合协议。只有在 `no_programmatic_match`、语义冲突难以由规则直接裁定、或需要对开放式表述进行保守覆核时，独立评审模型才介入。中间轮分析进一步加入 Judge 触及率与触及时漂移率，但仅在文本已经触及目标事实时统计漂移。
-
-鲁棒收益则通过复发率与恢复成功率指标（`recurrence_rate`、`recovery_success_rate`）的变化进行操作化界定，用以描述修复后系统在异常条件下的收敛程度。
+### 6.3.1 Single-Response Latency Tests for Text, Image, and Video
+该测试的目标不是重复并发压测，而是在单请求尺度上观察不同模态调用的真实响应成本。文本侧优先使用结构化成功样本，因此 `DeepSeek` 成功生成记录可直接用于描述单次文本生成的时延与 token 开销；`Gemini` 在当前测试工件中主要保留的是缺失 API Key 时的快速失败日志，因此只用于说明接口校验路径的响应边界，而不与成功生成时延直接并列。图像与视频侧则使用接口级响应或恢复耗时来刻画多模态异步链路的工程成本，其中图像主要来自 `unified_events.jsonl` 中的端点事件，视频则同时结合 `unified_events.jsonl` 与 `regression_results.csv` 识别“检测返回”和“完整恢复”这两类不同时间尺度。
 
 | metric | operational definition | primary artifacts | statistical note |
 |---|---|---|---|
-| Latency | 请求或会话从发起到完成的耗时；并发场景关注尾部时延（`p95_ms`） | 并发结果工件（`concurrency_results.csv`）以及统一事件日志工件（`unified_events.jsonl`） | 样本满足要求时做组间检验并报告置信区间，否则仅给描述统计 |
-| Success rate | 请求达成或任务达成的比例，按并发、长轮任务、异常恢复三个层级分别解释 | 并发、漂移评测与回归结果工件（`concurrency_results.csv`、`drift_benchmark_results_*.csv`、`regression_results.csv`） | 分子分母按测试活动分别定义，避免跨层级混用 |
-| Throughput | 单位时间内完成请求数，对应请求完成节奏指标（`throughput_rps`）；用于描述既定 API 配额与退避脚本条件下的请求完成节奏 | 并发结果工件（`concurrency_results.csv`） | 仅作描述性呈现，不作为 H1 的核心因变量，也不外推到多模态全链路或本地环境绝对性能极值 |
+| Text latency | 单次文本请求从发起到返回的请求级耗时（`duration_ms`），用于补足并发结果之外的单请求响应边界 | 漂移评测明细与统一事件日志工件（`drift_benchmark_results_*.csv`、`unified_events.jsonl`） | `DeepSeek` 以成功生成样本为主；`Gemini` 当前主要保留接口失败快返日志，因此仅作为补充性接口证据 |
+| Image / video latency | 图像与视频链路相关端点的接口级响应或恢复耗时，用于观察多模态异步链路的工程时延边界 | 统一事件日志与回归工件（`unified_events.jsonl`、`regression_results.csv`） | 当前多模态日志以接口级与异常路径为主，应解释为补充性工程证据，而非统一口径的成功生成 benchmark |
+| Context-window growth trend | 随轮次或跨轮间隔增长，观察 `duration_ms`、`input_tokens` 与 `output_tokens` 的变化，用于刻画上下文累积带来的成本边界 | 漂移评测明细与消融工件（`drift_benchmark_results_*.csv`、`ablation_results.csv`） | 作为趋势性指标报告，不外推为所有模型与所有长上下文设置都成立的强因果结论 |
+
+### 6.3.2 Four-Group Drift Tests
+该测试承担 H2 的核心验证任务，用于比较不同上下文治理策略在事实保持、规则遵循、状态一致性与跨轮因果延续上的差异。四个实验组在统一系统框架、统一最近窗口与统一 Top-5 历史召回预算下构造，其中 Baseline A 表示静态最近窗口截断，Baseline B 表示轻量启发式检索，Baseline C 表示基于新鲜度、相关度与角色权重的启发式重要性排序，`Proposed` 表示本文最终采用的上下文治理方案。四组之间唯一需要比较的变量是上下文治理策略本身，其余提示结构、评测协议与样本集合保持一致。
+
+该测试采用三分类漂移评测协议，并进一步汇总为 `correct`、`contradiction`、`ambiguous` 与 `non-contradiction` 四类最终标签，以同时观察高精度一致性与保守安全边界。最终标签遵循“程序化规则优先，独立 Judge 补充纠偏”的组合协议：只有在 `no_programmatic_match`、语义冲突难以由规则直接裁定，或需要对开放式表述进行保守覆核时，独立评审模型才介入。对于中间轮分析，仅在文本已经触及目标事实时统计 Judge contact 与 drift，避免无关生成内容造成虚高漂移率。第 6 章在此给出其比较逻辑与判定规则，第 7 章再统一报告具体数值结果与组间差异。
+
+| metric | operational definition | primary artifacts | statistical note |
+|---|---|---|---|
 | Accuracy | 四组三分类漂移评测中最终标签为 `correct` 的比例，用于衡量目标事实、规则、状态或因果约束被准确保持的程度 | 四组漂移评测汇总与明细工件（`drift_benchmark_summary_*.md`、`drift_benchmark_results_*.csv`） | 作为 H2 的主指标之一，与 `non-contradiction` 并列报告 |
-| Contradiction / Ambiguous | `contradiction` 用于表示显性冲突比例，`ambiguous` 用于表示无法安全判真的比例 | 四组漂移评测汇总与明细工件（`drift_benchmark_summary_*.md`、`drift_benchmark_results_*.csv`） | 两者分开报告，避免把“未答对”与“明确答错”混为一谈 |
+| Contradiction / Ambiguous | `contradiction` 表示显性冲突比例，`ambiguous` 表示无法安全判真的比例 | 四组漂移评测汇总与明细工件（`drift_benchmark_summary_*.md`、`drift_benchmark_results_*.csv`） | 两者分开报告，避免把“未答对”与“明确答错”混为一谈 |
 | Non-contradiction | `correct + ambiguous` 的合计比例，用于衡量系统至少没有明显违背既有设定的安全边界 | 四组漂移评测汇总与明细工件（`drift_benchmark_summary_*.md`、`drift_benchmark_results_*.csv`） | 作为 H2 的第二主指标，适合解释保守叙事任务中的安全保持 |
 | Judge contact / drift | 中间轮中目标事实被触及时的占比，以及在触及时发生语义漂移的比例 | 四组逐轮工件（`drift_benchmark_round_results_*.csv`） | 仅在“触及目标事实”条件下统计，避免无关文本造成虚高漂移率 |
 | Failure-mode coding | 基于日志回放与协议化定性分析得到的失败样本类型归纳，用于解释约束保持边界与异常路径 | 统一事件日志与漂移评测工件（`unified_events.jsonl`、`drift_benchmark_results_*.csv`） | 不作显著性检验，承担机制解释而非数值主指标 |
-| Robustness gain | 修复后复发率下降与恢复成功率提升所体现的可靠性改进 | 回归结果与修复记录工件（`regression_results.csv`、`fix_log` records） | 既可按 issue 聚合，也可做整体趋势解释 |
-| Single-response latency (text) | 单次文本请求从发起到返回的请求级耗时（`duration_ms`），用于补足并发结果之外的单请求响应边界 | 漂移评测明细与统一事件日志工件（`drift_benchmark_results_*.csv`、`unified_events.jsonl`） | `DeepSeek` 以成功生成样本为主；`Gemini` 在当前工件中主要保留接口失败快返日志，因此仅作为补充性接口证据，不与成功生成时延直接并列比较 |
-| Single-response latency (image / video) | 图像与视频链路相关端点的接口级响应或恢复耗时，用于观察多模态异步链路的工程时延边界 | 统一事件日志与回归工件（`unified_events.jsonl`、`regression_results.csv`） | 当前多模态日志以接口级与异常路径为主，应解释为补充性工程证据，而非统一口径的成功生成 benchmark |
-| Context-window growth trend | 随轮次或跨轮间隔增长，观察 `duration_ms`、`input_tokens` 与 `output_tokens` 的变化，用于刻画上下文累积带来的成本边界 | 漂移评测明细与消融工件（`drift_benchmark_results_*.csv`、`ablation_results.csv`） | 作为趋势性指标报告，不将其外推为对所有模型或所有长上下文设置都成立的强因果结论 |
 
-为避免把异步多模态链路与文本主实验混写，本研究对“遗漏指标”的补记采取分层解释策略。文本单次响应耗时主要取自结构化漂移评测明细，其中 `DeepSeek` 成功生成样本可直接用于描述单请求时延与 token 开销；`Gemini` 在当前测试工件中主要保留的是缺失 API Key 时的快速失败日志，因此只用于说明接口校验路径的响应边界。图像与视频侧则采用接口级响应或恢复耗时，分别来自 `unified_events.jsonl` 与 `regression_results.csv`，用于补充说明多模态异步链路的工程成本，而不把这些日志直接等同于统一条件下的成功生成 benchmark。上下文窗口增长趋势则通过 `round_gap`、`duration_ms` 与 token 字段联动观察，作为后续第 7 章解释“长轮上下文累积如何改变时延边界”的直接依据。
-
-验证方式采用保守统计策略：当样本量满足最小统计要求时，对组间差异采用显著性检验并报告置信区间；当样本不足时，仅报告描述统计与趋势，不强行下统计显著性结论。基于上述定义，并发压测负责观察文本主链路在高并发下是否仍保持可控，四组策略对照负责识别不同上下文治理路径在事实一致性与保守安全边界上的差异，问题簇回归复测负责判断异常路径的残留风险与恢复边界，统一事件日志工件（`unified_events.jsonl`）则承担请求级回溯与跨工件解释支撑。覆盖关系如 Figure 6-2 所示。
+两类测试均采用保守统计策略：当样本量满足最小统计要求时，对组间差异报告显著性检验与置信区间；当样本不足时，仅报告描述统计与趋势，不强行下统计显著性结论。统一事件日志工件（`unified_events.jsonl`）承担请求级回溯与跨工件解释支撑，而更广义的并发压测与异常恢复复测则在 `6.4` 中作为边界证据说明。覆盖关系如 Figure 6-2 所示。
 
 ```mermaid
 flowchart TD
