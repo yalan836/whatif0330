@@ -6,7 +6,7 @@
 ![Figure 5-2 Configuration Entry Interface](images_en/setup-api-config+en.png)
 *Figure 5-2. Configuration entry interface for text, image, and video model setup before runtime validation.*
 
-在状态与数据落地方面，系统将每轮输入、模型输出、状态变化、失败分支和恢复路径写入统一日志口径，并通过 trace/request 字段串联前后端事件，支撑回放分析与实验复核。动态记忆流机制在实现层通过“事件写入—候选检索—上下文回注”闭环接入文本推理链路，使系统在长回合下不依赖全量历史拼接，而是优先保留近期关键事件并召回高相关历史记忆，从而缓解上下文膨胀与叙事漂移。系统实现严格遵循 Figure 4-3 所定义的时序范式，即文本链路先返回 narrative 与结构化状态，再由图像和视频链路异步补全多模态资产，并由统一日志字段串联整个回合。为了证明这一异步多模态链路并非概念描述，Listing 5-1 给出了项目中视频轮询的精简 TypeScript 实现。该代码对应 `generateVideo()` 与 `useGameActions()` 的真实组合逻辑：文本结果先返回，前端立即写入 storyboard placeholder；随后后台每 5 秒轮询视频任务状态，成功后再把 `videoUrl` 回填到当前 storyboard 项，从而避免视频生成阻塞主交互。
+在状态与数据落地方面，系统将每轮输入、模型输出、状态变化、失败分支和恢复路径写入统一日志口径，并通过请求级追踪字段串联前后端事件，支撑回放分析与实验复核。动态记忆流机制在实现层通过“事件写入—候选检索—上下文回注”闭环接入文本推理链路，使系统在长回合下不依赖全量历史拼接，而是优先保留近期关键事件并召回高相关历史记忆，从而缓解上下文膨胀与叙事漂移。系统实现严格遵循 Figure 4-3 所定义的时序范式，即文本链路先返回 narrative（即当轮叙事文本）与结构化状态，再由图像和视频链路异步补全多模态资产，并由统一日志字段串联整个回合。为了证明这一异步多模态链路并非概念描述，Listing 5-1 给出了项目中视频轮询的精简 TypeScript 实现。该代码对应视频生成过程与前端控制层的组合逻辑：文本结果先返回，前端立即写入 storyboard placeholder（即分镜条目中的占位状态，用于在视频尚未完成时先保留当前回合的可视化槽位）；随后后台每 5 秒轮询视频任务状态，成功后再把 `videoUrl`（即最终生成视频资源的访问地址）回填到当前 storyboard 项，从而避免视频生成阻塞主交互。
 
 ```ts
 const newStoryboardItem = {
@@ -21,7 +21,7 @@ setGameState(prev => ({
   storyboard: [...prev.storyboard, newStoryboardItem],
 }))
 
-async function generateVideo(settings: ApiSettings, prompt: string, startImageUrl?: string) {
+async function requestVideoAsset(settings: RuntimeConfig, prompt: string, startImageUrl?: string) {
   const createRes = await fetch("/api/doubao/proxy", { method: "POST", body: JSON.stringify(...) })
   const createData = await createRes.json()
   const taskId = createData.id || createData.data?.id
@@ -43,7 +43,7 @@ async function generateVideo(settings: ApiSettings, prompt: string, startImageUr
 }
 ```
 
-对于“长上下文治理的核心机制究竟如何落地”的问题，真正关键的是：系统如何在一个可能持续增长的历史消息数组中，以足够轻量的方式完成记忆打分与前 K 项筛选（Top-K filtering）。为此，项目将该逻辑直接置于文本主链路内部，而不是额外引入默认的向量化检索请求。Listing 5-2 展示了当前轻量历史排序路径的精简执行逻辑：系统先对文本做轻量切分，再对候选历史消息执行单次遍历打分，最后按分数从高到低排序，并仅保留前 K 条候选历史片段回注上下文；这里的 K 表示每轮允许进入提示上下文的历史片段数量上限。这里的词面相关性计算不依赖独立分词库，而是通过小写化、去标点和空白切分形成轻量 token 集合；其工程意义在于避免在默认文本主链路中引入额外网络往返。与此同时，候选范围本身已经被最近窗口与历史召回规模约束到有限集合，因此该过程虽然包含遍历与排序，但不会像通用向量检索那样把额外外部调用压入每一轮文本交互的事件循环关键路径。
+对于“长上下文治理的核心机制究竟如何落地”的问题，真正关键的是：系统如何在一个可能持续增长的历史消息数组中，以足够轻量的方式完成记忆打分与前 K 项筛选（Top-K filtering）。为此，项目将该逻辑直接置于文本主链路内部，而不是额外引入默认的向量化检索请求。Listing 5-2 展示了当前轻量历史排序路径的精简执行逻辑：系统先对文本做轻量切分，再对候选历史消息执行单次遍历打分，最后按分数从高到低排序，并仅保留前 K 条候选历史片段回注上下文；这里的 K 表示每轮允许进入提示上下文的历史片段数量上限。这里的词面相关性计算不依赖独立分词库，而是通过小写化、去标点和空白切分形成轻量 token 集合；这种 token overlap 的作用，是用最小额外开销刻画当前输入与历史候选之间的局部词面重合程度。与此同时，候选范围本身已经被最近窗口与历史召回规模约束到有限集合，因此该过程虽然包含遍历与排序，但不会像通用向量检索那样把额外外部调用压入每一轮文本交互的事件循环关键路径。
 
 ```ts
 function tokenize(input: string) {
@@ -71,7 +71,7 @@ const scored = candidateHistorical
     score: computeImportanceScore(message, lastUserMessage, candidateHistorical.length, index),
   }))
   .sort((a, b) => b.score - a.score)
-  .slice(0, safeRagLimit)
+  .slice(0, maxRecallCount)
   .sort((a, b) => a.message.timestamp - b.message.timestamp)
   .map((item) => item.message)
 ```
@@ -130,7 +130,7 @@ graph TD
 为了把这个逻辑从概念示意进一步收紧为工程证据，Listing 5-3 展示了当前项目中结构化状态更新的边界。这里的关键因果关系是：系统先通过生成前的严格 JSON 骨架与类型边界前置定义可接受的数据结构，再要求模型仅返回符合该边界的结构化对象；前端随后只消费其中承担状态更新职责的结构化字段，从源头阻断非结构化幻觉对系统状态的直接污染。
 
 ```ts
-interface HpBreakdown {
+interface StateBreakdownFields {
   action_change: number
   violation_penalty: number
   time_erosion: number
@@ -138,11 +138,11 @@ interface HpBreakdown {
   item_modifier: number
 }
 
-interface StateUpdate {
+interface StructuredStateUpdate {
   map_nodes?: LocationNode[]
   map_edges?: MapEdge[]
   status?: number
-  hp_breakdown?: HpBreakdown
+  hp_breakdown?: StateBreakdownFields
   violations?: number
   violated_rule?: string
   inventory_add?: Array<Pick<InventoryItem, "name" | "description" | "quantity">>
@@ -159,11 +159,11 @@ interface StateUpdate {
 }
 ```
 
-同样重要的是，结构化更新并不是在前端自由文本之上“事后猜测”出来的，而是通过一条状态优先的控制流进入结构化状态容器。Listing 5-4 将生成前状态约束与状态提交链路（当前实现分别对应 `buildActionPrompt()` 与 `useGameActions()`）压缩为最小控制片段，以展示当结构化状态容器（`Zustand gameStore`）中的硬状态与检索记忆可能冲突时，系统如何优先以前者为准。
+同样重要的是，结构化更新并不是在前端自由文本之上“事后猜测”出来的，而是通过一条状态优先的控制流进入结构化状态容器。Listing 5-4 将生成前状态约束与状态提交链路（当前实现分别对应动作提示构造过程与前端控制层）压缩为最小控制片段，以展示当集中状态容器中的硬状态与检索记忆可能冲突时，系统如何优先以前者为准。
 
 ```ts
-const systemPrompt = buildActionPrompt(currentState, newStepsSinceRest)
-const response = await callAI(apiSettings, apiHistory, systemPrompt)
+const systemPrompt = constructActionPrompt(currentState, newStepsSinceRest)
+const response = await invokeTextModel(apiSettings, apiHistory, systemPrompt)
 const data = JSON.parse(response)
 
 setGameState(prev => {
@@ -207,9 +207,9 @@ setGameState(prev => {
 | Language | TypeScript 5.8.2 |
 | State Management | Zustand 5.0.11 |
 | Text SDK / API Client | `@google/genai` 1.29.0；`openai` 6.34.0 |
-| State & Interaction Control | 前端集中状态容器 + `useGameActions` 控制层 |
+| State & Interaction Control | 集中状态容器 + 前端控制层 |
 | API Integration | Route Handlers（文本/图像/视频/日志端点） |
-| Logging & Observability | 结构化日志（trace/request/session 追踪字段） |
+| Logging & Observability | 结构化日志（请求级追踪字段） |
 | Build/Package Tooling | npm + Next.js 默认构建链 |
 
 表 5-1 的作用是定义“可复现最小环境集”。后续测试与评估章节的实验结论均建立在该环境与工具口径上，以避免因版本漂移造成结果偏差。

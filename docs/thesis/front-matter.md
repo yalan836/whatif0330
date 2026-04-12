@@ -39,9 +39,11 @@
 - 7.1 Empirical Findings
 - 7.2 Interpretation Against Research Questions
 - Chapter 08 Discussion and Reflection
-- 8.1 Achievements, Limitations, and Scope Boundaries
-- 8.2 Theoretical Implications of Memory Governance
-- 8.3 Future Research and System Evolution
+- 8.1 Insight into the Achievements and Limitations of the Project
+- 8.2 Discussion of Potential Improvements and Future Work
+- 8.3 Personal Reflection on the Project Experience and Lessons Learned
+- 8.4 Project Management Reflection
+- 8.5 Risk Management
 - Chapter 09 Conclusion
 - 9.1 Contributions
 - 9.2 Boundaries
@@ -65,15 +67,13 @@
 - Figure 6-1. Testing matrix and evidence mapping.
 - Figure 6-2. Coverage map linking research questions, hypotheses, metrics, and data sources.
 - Figure 6-3. Structured logging sample with traceable fields used for testing evidence collection and audit.
-- Figure 7-1. Latency Distribution by Ablation Group (ms).
-
 ### Tables
 - 说明：除 Table 5-1 外，其余表格当前在正文中以小节内 Markdown 表形式出现，Front Matter 按所在章节与内容主题手工列示，不额外虚构新编号。
 - 02.2 Related Work Comparison Matrix.
 - Table 5-1. Development Environment and Toolchain.
 - 07.1.1 Concurrency Findings Table.
-- 07.1.2 Ablation Summary Table (Baseline A / B / C / Proposed).
-- 07.1.2 Comparison Statistics Table.
+- Table 7-1. Four-Group Drift Benchmark Overall Results.
+- Table 7-2. Four-Group Drift Benchmark Results by Type.
 
 ## 完成状态
 - [x] 目录已同步最终章节编号

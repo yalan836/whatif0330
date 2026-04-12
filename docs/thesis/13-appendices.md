@@ -1,7 +1,7 @@
 # 13 Appendices
 
 ## A. Supplementary Materials
-- Testing result packages and summaries: `logs/testing_results/`（含 `concurrency_results.csv`、`ablation_results.csv`、`regression_results.csv`、`weight_sensitivity_results.csv`、`summary_notes.md`、`weight_sensitivity_summary.md`、`unified_events.jsonl`）
+- Testing result packages and summaries: `logs/testing_results/`（含 `concurrency_results.csv`、`drift_benchmark_summary_*.md`、`drift_benchmark_results_*.csv`、`regression_results.csv`、`unified_events.jsonl`）
 - Runtime evidence logs: `logs/run_logs/`、`logs/app_logs.jsonl`、`logs/interaction_logs.jsonl`
 - Thesis-side supporting materials: `docs/thesis/tables/`、`docs/thesis/images/`、`docs/thesis/notes/`
 - Supplementary materials listed here are limited to files currently present in the repository and directly supporting the methods, testing, and results chapters.

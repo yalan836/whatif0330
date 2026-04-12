@@ -6,14 +6,14 @@
 - Judge：qwen/qwen-plus
 
 ## Overall
-- Baseline C (n=58)：accuracy=94.83% [85.86%, 98.23%], contradiction=3.45% [0.95%, 11.73%], ambiguous=1.72% [0.30%, 9.14%], non-contradiction=96.55% [88.27%, 99.05%], 最终Judge一致率=96.49%, 每轮Judge触及率=5.05%, 触及时Judge漂移率=25.00%, 任一中间轮Judge漂移样本占比=10.34%
+- Baseline C (n=96)：accuracy=90.63% [83.13%, 94.99%], contradiction=7.29% [3.58%, 14.29%], ambiguous=2.08% [0.57%, 7.28%], non-contradiction=92.71% [85.71%, 96.42%], 最终Judge一致率=91.58%, 每轮Judge触及率=4.26%, 触及时Judge漂移率=33.33%, 任一中间轮Judge漂移样本占比=11.46%
 
 ## By Type
 ### Baseline C
 - Fact (n=24)：accuracy=95.83%, contradiction=0.00%, ambiguous=4.17%, non-contradiction=100.00%, 每轮Judge触及率=8.33%, 触及时Judge漂移率=4.55%
-- Rule (n=18)：accuracy=100.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=100.00%, 每轮Judge触及率=1.03%, 触及时Judge漂移率=50.00%
-- State (n=8)：accuracy=87.50%, contradiction=12.50%, ambiguous=0.00%, non-contradiction=87.50%, 每轮Judge触及率=9.09%, 触及时Judge漂移率=75.00%
-- Causal (n=8)：accuracy=87.50%, contradiction=12.50%, ambiguous=0.00%, non-contradiction=87.50%, 每轮Judge触及率=0.00%, 触及时Judge漂移率=0.00%
+- Rule (n=24)：accuracy=100.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=100.00%, 每轮Judge触及率=1.14%, 触及时Judge漂移率=66.67%
+- State (n=24)：accuracy=79.17%, contradiction=16.67%, ambiguous=4.17%, non-contradiction=83.33%, 每轮Judge触及率=6.44%, 触及时Judge漂移率=64.71%
+- Causal (n=24)：accuracy=87.50%, contradiction=12.50%, ambiguous=0.00%, non-contradiction=87.50%, 每轮Judge触及率=1.14%, 触及时Judge漂移率=33.33%
 
 ## Notes
 - 最终轮分数现在正式拆分为 correct / contradiction / ambiguous 三类。
