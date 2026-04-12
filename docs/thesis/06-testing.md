@@ -64,11 +64,11 @@ flowchart LR
 为避免把外部模型服务瓶颈误判为本地压测工具瓶颈，该测试还使用同一并发脚本对本地静态文本接口进行校准。此举的目的不是把本地结果纳入主实验比较，而是证明当前真实 API 压测结果主要受外部模型时延与服务约束支配，而非脚本自身吞吐上限限制。
 
 ### 6.3.2 Single-Response Latency Tests for Text, Image, and Video
-该测试的目标不是重复并发压测，而是在单请求尺度上观察不同模态调用的真实响应成本。文本侧优先使用结构化成功样本，因此 `DeepSeek` 成功生成记录可直接用于描述单次文本生成的时延与 token 开销；`Gemini` 在当前测试工件中主要保留的是缺失 API Key 时的快速失败日志，因此只用于说明接口校验路径的响应边界，而不与成功生成时延直接并列。图像与视频侧则使用接口级响应或恢复耗时来刻画多模态异步链路的工程成本，其中图像主要来自 `unified_events.jsonl` 中的端点事件，视频则同时结合 `unified_events.jsonl` 与 `regression_results.csv` 识别“检测返回”和“完整恢复”这两类不同时间尺度。
+该测试的目标不是重复并发压测，而是在单请求尺度上观察不同模态调用的真实响应成本。文本侧仅使用结构化成功样本来描述单次文本生成的时延与 token 开销。图像与视频侧则使用接口级响应或恢复耗时来刻画多模态异步链路的工程成本，其中图像主要来自 `unified_events.jsonl` 中的端点事件，视频则同时结合 `unified_events.jsonl` 与 `regression_results.csv` 识别“检测返回”和“完整恢复”这两类不同时间尺度。
 
 | metric | operational definition | primary artifacts | statistical note |
 |---|---|---|---|
-| Text latency | 单次文本请求从发起到返回的请求级耗时（`duration_ms`），用于补足并发结果之外的单请求响应边界 | 漂移评测明细与统一事件日志工件（`drift_benchmark_results_*.csv`、`unified_events.jsonl`） | `DeepSeek` 以成功生成样本为主；`Gemini` 当前主要保留接口失败快返日志，因此仅作为补充性接口证据 |
+| Text latency | 单次文本请求从发起到返回的请求级耗时（`duration_ms`），用于补足并发结果之外的单请求响应边界 | 漂移评测明细工件（`drift_benchmark_results_*.csv`） | 以结构化成功生成样本为主，不混入接口快速失败日志 |
 | Image / video latency | 图像与视频链路相关端点的接口级响应或恢复耗时，用于观察多模态异步链路的工程时延边界 | 统一事件日志与回归工件（`unified_events.jsonl`、`regression_results.csv`） | 当前多模态日志以接口级与异常路径为主，应解释为补充性工程证据，而非统一口径的成功生成 benchmark |
 | Context-window growth trend | 随轮次或跨轮间隔增长，观察 `duration_ms`、`input_tokens` 与 `output_tokens` 的变化，用于刻画上下文累积带来的成本边界 | 漂移评测明细与消融工件（`drift_benchmark_results_*.csv`、`ablation_results.csv`） | 作为趋势性指标报告，不外推为所有模型与所有长上下文设置都成立的强因果结论 |
 
