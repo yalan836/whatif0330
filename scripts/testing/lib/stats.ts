@@ -70,6 +70,17 @@ export function wilsonScoreInterval(successes: number, total: number, z = 1.96) 
   };
 }
 
+export function binaryRateSummary(successes: number, total: number, z = 1.96) {
+  const interval = wilsonScoreInterval(successes, total, z);
+  return {
+    successes,
+    total,
+    proportion: interval.proportion,
+    low: interval.low,
+    high: interval.high,
+  };
+}
+
 export function proportionDiffCI(
   successA: number,
   totalA: number,

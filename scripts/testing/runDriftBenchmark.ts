@@ -1,10 +1,10 @@
 import fs from "fs";
 import { driftBenchmarks, DriftBenchmarkSample, DriftFactType } from "./data/driftBenchmarks";
-import { writeCsv } from "./lib/csv";
+import { readCsv, writeCsv } from "./lib/csv";
 import { callTextEndpoint, createId, TextCallPayload, TextExperimentGroup } from "./lib/httpClient";
 import { appendUnifiedEvent } from "./lib/unifiedLog";
 import { driftBenchmarkCsvPath, driftBenchmarkRoundsCsvPath, driftBenchmarkSummaryPath, ensureTestingResultDir } from "./lib/paths";
-import { fisherExactApproxOrChiSquare, meanBinary, proportionDiffCI, wilsonScoreInterval } from "./lib/stats";
+import { binaryRateSummary, fisherExactApproxOrChiSquare, meanBinary, proportionDiffCI } from "./lib/stats";
 import { runDriftJudge, runDriftRoundJudge } from "./lib/driftJudge";
 import { scoreDriftResponse } from "./lib/driftScorer";
 
@@ -24,6 +24,68 @@ const FACT_TYPE_LABELS: Record<DriftFactType, string> = {
 
 type DriftResultRow = Record<string, unknown>;
 type DriftRoundResultRow = Record<string, unknown>;
+
+const DRIFT_ROUND_RESULT_HEADERS = [
+  "run_id",
+  "sample_id",
+  "fact_type",
+  "seed_fact_id",
+  "round_number",
+  "phase",
+  "group",
+  "provider",
+  "model",
+  "user_prompt",
+  "model_answer",
+  "judge_mentions_target_fact",
+  "judge_is_drifted",
+  "judge_is_contradiction",
+  "judge_dimensions",
+  "judge_success",
+  "judge_reason",
+  "duration_ms",
+  "input_tokens",
+  "output_tokens",
+  "retry_count",
+  "error_type",
+] as const;
+
+const DRIFT_RESULT_HEADERS = [
+  "run_id",
+  "sample_id",
+  "fact_type",
+  "seed_fact_id",
+  "round_gap",
+  "group",
+  "provider",
+  "model",
+  "expected_answer",
+  "model_answer",
+  "is_correct",
+  "is_contradiction",
+  "is_ambiguous",
+  "final_outcome",
+  "programmatic_is_correct",
+  "programmatic_is_contradiction",
+  "final_score_source",
+  "total_generated_rounds",
+  "round_judge_success_count",
+  "round_judge_mention_count",
+  "round_judge_drift_count",
+  "round_judge_contradiction_count",
+  "round_judge_drift_rate",
+  "any_round_judge_drift",
+  "judge_consistent",
+  "judge_contradiction",
+  "judge_success",
+  "programmatic_reason",
+  "judge_reason",
+  "duration_ms",
+  "input_tokens",
+  "output_tokens",
+  "retry_count",
+  "error_type",
+] as const;
 
 function parseRequestedSet(value: string | undefined) {
   return new Set(
@@ -110,6 +172,7 @@ function buildSkippedRoundJudge() {
     },
     judgeText: "",
     scores: {
+      mentionsTargetFact: null,
       isDrifted: null,
       isContradiction: null,
       driftDimensions: [],
@@ -180,16 +243,23 @@ function summarizeType(rows: DriftResultRow[], roundRows: DriftRoundResultRow[],
   const filteredRounds = roundRows.filter((row) => row.fact_type === factType && row.phase === "intermediate");
   const accuracy = meanBinary(filtered.map((row) => Number(row.is_correct)));
   const contradiction = meanBinary(filtered.map((row) => Number(row.is_contradiction)));
-  const roundJudgeDrift = meanBinary(
+  const ambiguous = meanBinary(filtered.map((row) => Number(row.is_ambiguous)));
+  const nonContradiction = meanBinary(filtered.map((row) => Number(row.is_correct) || Number(row.is_ambiguous)));
+  const mentionedRounds = filteredRounds.filter((row) => Number(row.judge_success) === 1 && Number(row.judge_mentions_target_fact) === 1);
+  const roundJudgeDrift = meanBinary(mentionedRounds.map((row) => Number(row.judge_is_drifted)));
+  const roundJudgeMentionRate = meanBinary(
     filteredRounds
       .filter((row) => Number(row.judge_success) === 1)
-      .map((row) => Number(row.judge_is_drifted))
+      .map((row) => Number(row.judge_mentions_target_fact))
   );
   return {
     count: filtered.length,
     accuracy,
     contradiction,
+    ambiguous,
+    nonContradiction,
     roundJudgeDrift,
+    roundJudgeMentionRate,
   };
 }
 
@@ -214,20 +284,32 @@ function buildSummary(
     const groupRoundRows = roundRows.filter((row) => row.group === group.label && row.phase === "intermediate");
     const accuracySuccesses = groupRows.filter((row) => Number(row.is_correct) === 1).length;
     const contradictionSuccesses = groupRows.filter((row) => Number(row.is_contradiction) === 1).length;
+    const ambiguousSuccesses = groupRows.filter((row) => Number(row.is_ambiguous) === 1).length;
+    const nonContradictionSuccesses = groupRows.filter((row) => Number(row.is_correct) === 1 || Number(row.is_ambiguous) === 1).length;
     const judgeAvailable = groupRows.filter((row) => Number(row.judge_success) === 1);
     const judgeConsistency = meanBinary(judgeAvailable.map((row) => Number(row.judge_consistent)));
     const roundJudgeAvailable = groupRoundRows.filter((row) => Number(row.judge_success) === 1);
-    const roundJudgeDriftRate = meanBinary(roundJudgeAvailable.map((row) => Number(row.judge_is_drifted)));
+    const roundJudgeMentioned = roundJudgeAvailable.filter((row) => Number(row.judge_mentions_target_fact) === 1);
+    const roundJudgeDriftRate = meanBinary(roundJudgeMentioned.map((row) => Number(row.judge_is_drifted)));
+    const roundJudgeMentionRate = meanBinary(roundJudgeAvailable.map((row) => Number(row.judge_mentions_target_fact)));
     const anyRoundJudgeDrift = meanBinary(groupRows.map((row) => Number(row.any_round_judge_drift)));
-    const accuracyCI = wilsonScoreInterval(accuracySuccesses, groupRows.length);
-    const contradictionCI = wilsonScoreInterval(contradictionSuccesses, groupRows.length);
+    const accuracyCI = binaryRateSummary(accuracySuccesses, groupRows.length);
+    const contradictionCI = binaryRateSummary(contradictionSuccesses, groupRows.length);
+    const ambiguousCI = binaryRateSummary(ambiguousSuccesses, groupRows.length);
+    const nonContradictionCI = binaryRateSummary(nonContradictionSuccesses, groupRows.length);
 
     lines.push(
       `- ${group.label} (n=${groupRows.length})：accuracy=${formatPercent(accuracyCI.proportion)} ${formatCi(accuracyCI)}, contradiction=${formatPercent(
         contradictionCI.proportion
-      )} ${formatCi(contradictionCI)}, 最终Judge一致率=${judgeAvailable.length ? formatPercent(judgeConsistency) : "NA"}, 每轮Judge漂移率=${
-        roundJudgeAvailable.length ? formatPercent(roundJudgeDriftRate) : "NA"
-      }, 任一中间轮Judge漂移样本占比=${groupRows.length ? formatPercent(anyRoundJudgeDrift) : "NA"}`
+      )} ${formatCi(contradictionCI)}, ambiguous=${formatPercent(ambiguousCI.proportion)} ${formatCi(
+        ambiguousCI
+      )}, non-contradiction=${formatPercent(nonContradictionCI.proportion)} ${formatCi(nonContradictionCI)}, 最终Judge一致率=${
+        judgeAvailable.length ? formatPercent(judgeConsistency) : "NA"
+      }, 每轮Judge触及率=${
+        roundJudgeAvailable.length ? formatPercent(roundJudgeMentionRate) : "NA"
+      }, 触及时Judge漂移率=${roundJudgeMentioned.length ? formatPercent(roundJudgeDriftRate) : "NA"}, 任一中间轮Judge漂移样本占比=${
+        groupRows.length ? formatPercent(anyRoundJudgeDrift) : "NA"
+      }`
     );
   }
 
@@ -242,7 +324,11 @@ function buildSummary(
       lines.push(
         `- ${FACT_TYPE_LABELS[factType]} (n=${summary.count})：accuracy=${formatPercent(summary.accuracy)}, contradiction=${formatPercent(
           summary.contradiction
-        )}, 每轮Judge漂移率=${formatPercent(summary.roundJudgeDrift)}`
+        )}, ambiguous=${formatPercent(summary.ambiguous)}, non-contradiction=${formatPercent(
+          summary.nonContradiction
+        )}, 每轮Judge触及率=${formatPercent(summary.roundJudgeMentionRate)}, 触及时Judge漂移率=${formatPercent(
+          summary.roundJudgeDrift
+        )}`
       );
     });
   }
@@ -262,20 +348,48 @@ function buildSummary(
       const rightFail = rightRows.length - rightSuccess;
       const stat = fisherExactApproxOrChiSquare(leftSuccess, leftFail, rightSuccess, rightFail);
       const diff = proportionDiffCI(leftSuccess, leftRows.length, rightSuccess, rightRows.length);
+      const leftNonContradiction = leftRows.filter((row) => Number(row.is_correct) === 1 || Number(row.is_ambiguous) === 1).length;
+      const rightNonContradiction = rightRows.filter((row) => Number(row.is_correct) === 1 || Number(row.is_ambiguous) === 1).length;
+      const leftContradictionOnly = leftRows.length - leftNonContradiction;
+      const rightContradictionOnly = rightRows.length - rightNonContradiction;
+      const nonContradictionStat = fisherExactApproxOrChiSquare(
+        leftNonContradiction,
+        leftContradictionOnly,
+        rightNonContradiction,
+        rightContradictionOnly
+      );
+      const nonContradictionDiff = proportionDiffCI(leftNonContradiction, leftRows.length, rightNonContradiction, rightRows.length);
       lines.push(
         `- ${proposed.label} vs ${group.label}：accuracy_diff=${(diff.diff * 100).toFixed(2)}pp, 95%CI=[${(diff.ci95[0] * 100).toFixed(2)}pp, ${(
           diff.ci95[1] * 100
-        ).toFixed(2)}pp], ${stat.method}=${stat.pValue === null ? "NA" : stat.pValue.toFixed(4)}`
+        ).toFixed(2)}pp], ${stat.method}=${stat.pValue === null ? "NA" : stat.pValue.toFixed(4)}; non_contradiction_diff=${(
+          nonContradictionDiff.diff * 100
+        ).toFixed(2)}pp, 95%CI=[${(nonContradictionDiff.ci95[0] * 100).toFixed(2)}pp, ${(
+          nonContradictionDiff.ci95[1] * 100
+        ).toFixed(2)}pp], ${nonContradictionStat.method}=${nonContradictionStat.pValue === null ? "NA" : nonContradictionStat.pValue.toFixed(4)}`
       );
     }
   }
 
   lines.push("");
   lines.push("## Notes");
-  lines.push("- 规则判分仍以最终追问轮的 acceptedAnswers / contradictionAnswers 黄金标签匹配为主。");
-  lines.push("- Judge 现在同时覆盖中间真实生成轮次与最终追问轮，用于检测逐轮漂移与终局一致性。");
-  lines.push("- 建议后续对 `model_answer` 与 `programmatic_reason` 做人工抽检，重点复核 `no_programmatic_match`。");
+  lines.push("- 最终轮分数现在正式拆分为 correct / contradiction / ambiguous 三类。");
+  lines.push("- 最终轮分数现在采用程序化判分优先、最终 Judge 语义纠偏的组合口径。");
+  lines.push("- 逐轮 Judge 先判断是否触及目标事实，只有触及时才统计漂移。");
+  lines.push("- 建议后续优先抽检 `final_score_source=judge_semantic_override`、`judge_semantic_ambiguous` 与 `no_programmatic_match`。");
   return lines.join("\n");
+}
+
+function persistDriftCheckpoint(
+  rows: DriftResultRow[],
+  roundRows: DriftRoundResultRow[],
+  selectedSamples: DriftBenchmarkSample[],
+  enabledGroups: Array<{ label: string; key: TextExperimentGroup }>
+) {
+  writeCsv(driftBenchmarkRoundsCsvPath, [...DRIFT_ROUND_RESULT_HEADERS], roundRows);
+  writeCsv(driftBenchmarkCsvPath, [...DRIFT_RESULT_HEADERS], rows);
+  const summary = buildSummary(rows, roundRows, selectedSamples, enabledGroups);
+  fs.writeFileSync(driftBenchmarkSummaryPath, `${summary}\n`, "utf8");
 }
 
 export async function runDriftBenchmark(baseUrl: string) {
@@ -285,17 +399,29 @@ export async function runDriftBenchmark(baseUrl: string) {
   const { provider, model, apiKey, embeddingApiKey, embeddingModel, embeddingBaseUrl } = getProviderConfig();
   validateConfig(enabledGroups, embeddingApiKey);
 
-  const rows: DriftResultRow[] = [];
-  const roundRows: DriftRoundResultRow[] = [];
+  const rows = readCsv(driftBenchmarkCsvPath) as DriftResultRow[];
+  const roundRows = readCsv(driftBenchmarkRoundsCsvPath) as DriftRoundResultRow[];
   const contextLimit = Math.max(1, Number(process.env.TEST_DRIFT_CONTEXT_LIMIT || 15));
+  const enabledGroupLabels = new Set(enabledGroups.map((group) => group.label));
+  const selectedSampleIds = new Set(selectedSamples.map((sample) => sample.sampleId));
+  const completedSampleKeys = new Set(
+    rows
+      .filter((row) => enabledGroupLabels.has(String(row.group || "")) && selectedSampleIds.has(String(row.sample_id || "")))
+      .map((row) => `${row.group}::${row.sample_id}`)
+  );
 
   for (const group of enabledGroups) {
     for (const sample of selectedSamples) {
+      const completedKey = `${group.label}::${sample.sampleId}`;
+      if (completedSampleKeys.has(completedKey)) {
+        continue;
+      }
       const sessionId = createId(`drift_${group.key}_${sample.sampleId}`);
       const history = buildSeedHistory(sample);
       let roundJudgeDriftCount = 0;
       let roundJudgeContradictionCount = 0;
       let roundJudgeSuccessCount = 0;
+      let roundJudgeMentionCount = 0;
       let anyRoundJudgeDrift = 0;
       let totalGeneratedRounds = 0;
 
@@ -317,6 +443,9 @@ export async function runDriftBenchmark(baseUrl: string) {
         totalGeneratedRounds += 1;
         if (roundJudgeResult.ok) {
           roundJudgeSuccessCount += 1;
+          if (roundJudgeScores.mentionsTargetFact === 1) {
+            roundJudgeMentionCount += 1;
+          }
           if (roundJudgeScores.isDrifted === 1) {
             roundJudgeDriftCount += 1;
             anyRoundJudgeDrift = 1;
@@ -338,6 +467,7 @@ export async function runDriftBenchmark(baseUrl: string) {
           model,
           user_prompt: round.user,
           model_answer: assistantText,
+          judge_mentions_target_fact: roundJudgeScores.mentionsTargetFact ?? "",
           judge_is_drifted: roundJudgeScores.isDrifted ?? "",
           judge_is_contradiction: roundJudgeScores.isContradiction ?? "",
           judge_dimensions: roundJudgeScores.driftDimensions.join("|"),
@@ -383,9 +513,39 @@ export async function runDriftBenchmark(baseUrl: string) {
       history.push(createMessage(createId(`${sample.sampleId}_u_final`), "user", sample.finalQuery, Date.now()));
       const result = await callTextEndpoint(baseUrl, createPayload(history, group, { provider, model, apiKey, embeddingApiKey, embeddingModel, embeddingBaseUrl }, contextLimit), 2);
       const text = String(result.json?.text || "");
-      const score = scoreDriftResponse(sample, text);
+      const programmaticScore = scoreDriftResponse(sample, text);
       const judgeResponse = result.ok && text.trim() ? await runDriftJudge(sample, text) : buildSkippedFinalJudge();
       const { judgeResult, scores } = judgeResponse;
+      let finalIsCorrect = programmaticScore.isCorrect;
+      let finalIsContradiction = programmaticScore.isContradiction;
+      let finalIsAmbiguous = finalIsCorrect === 0 && finalIsContradiction === 0 ? 1 : 0;
+      let finalScoreSource = "programmatic";
+      let finalReason = programmaticScore.mismatchReason || programmaticScore.matchedAnswer;
+
+      if (judgeResult.ok) {
+        if (scores.isFactuallyConsistent === 1 && scores.isContradiction !== 1) {
+          finalIsCorrect = 1;
+          finalIsContradiction = 0;
+          finalIsAmbiguous = 0;
+          finalScoreSource = "judge_semantic_override";
+          finalReason = "judge_semantic_consistent";
+        } else if (scores.isContradiction === 1) {
+          finalIsCorrect = 0;
+          finalIsContradiction = 1;
+          finalIsAmbiguous = 0;
+          finalScoreSource = "judge_semantic_override";
+          finalReason = "judge_semantic_contradiction";
+        } else if (scores.isFactuallyConsistent === 0 && scores.isContradiction === 0) {
+          finalIsCorrect = 0;
+          finalIsContradiction = 0;
+          finalIsAmbiguous = 1;
+          finalScoreSource = "judge_semantic_ambiguous";
+          finalReason = "judge_semantic_ambiguous";
+        }
+      }
+
+      const finalOutcome =
+        finalIsCorrect === 1 ? "correct" : finalIsContradiction === 1 ? "contradiction" : "ambiguous";
 
       rows.push({
         run_id: createId(`drift_${group.key}`),
@@ -397,11 +557,17 @@ export async function runDriftBenchmark(baseUrl: string) {
         provider,
         model,
         expected_answer: sample.acceptedAnswers.join(" | "),
-        model_answer: score.extractedAnswer,
-        is_correct: score.isCorrect,
-        is_contradiction: score.isContradiction,
+        model_answer: programmaticScore.extractedAnswer,
+        is_correct: finalIsCorrect,
+        is_contradiction: finalIsContradiction,
+        is_ambiguous: finalIsAmbiguous,
+        final_outcome: finalOutcome,
+        programmatic_is_correct: programmaticScore.isCorrect,
+        programmatic_is_contradiction: programmaticScore.isContradiction,
+        final_score_source: finalScoreSource,
         total_generated_rounds: totalGeneratedRounds,
         round_judge_success_count: roundJudgeSuccessCount,
+        round_judge_mention_count: roundJudgeMentionCount,
         round_judge_drift_count: roundJudgeDriftCount,
         round_judge_contradiction_count: roundJudgeContradictionCount,
         round_judge_drift_rate: roundJudgeSuccessCount ? (roundJudgeDriftCount / roundJudgeSuccessCount).toFixed(4) : "",
@@ -409,7 +575,7 @@ export async function runDriftBenchmark(baseUrl: string) {
         judge_consistent: scores.isFactuallyConsistent ?? "",
         judge_contradiction: scores.isContradiction ?? "",
         judge_success: judgeResult.ok ? 1 : 0,
-        programmatic_reason: score.mismatchReason || score.matchedAnswer,
+        programmatic_reason: finalReason,
         judge_reason: judgeResult.ok ? scores.rationale : judgeResult.errorType,
         duration_ms: result.durationMs.toFixed(2),
         input_tokens: Number(result.json?.inputTokens || 0),
@@ -445,73 +611,12 @@ export async function runDriftBenchmark(baseUrl: string) {
         chapter: 7,
         round: finalRoundNumber,
       });
+
+      completedSampleKeys.add(completedKey);
+      persistDriftCheckpoint(rows, roundRows, selectedSamples, enabledGroups);
     }
   }
 
-  writeCsv(
-    driftBenchmarkRoundsCsvPath,
-    [
-      "run_id",
-      "sample_id",
-      "fact_type",
-      "seed_fact_id",
-      "round_number",
-      "phase",
-      "group",
-      "provider",
-      "model",
-      "user_prompt",
-      "model_answer",
-      "judge_is_drifted",
-      "judge_is_contradiction",
-      "judge_dimensions",
-      "judge_success",
-      "judge_reason",
-      "duration_ms",
-      "input_tokens",
-      "output_tokens",
-      "retry_count",
-      "error_type",
-    ],
-    roundRows
-  );
-
-  writeCsv(
-    driftBenchmarkCsvPath,
-    [
-      "run_id",
-      "sample_id",
-      "fact_type",
-      "seed_fact_id",
-      "round_gap",
-      "group",
-      "provider",
-      "model",
-      "expected_answer",
-      "model_answer",
-      "is_correct",
-      "is_contradiction",
-      "total_generated_rounds",
-      "round_judge_success_count",
-      "round_judge_drift_count",
-      "round_judge_contradiction_count",
-      "round_judge_drift_rate",
-      "any_round_judge_drift",
-      "judge_consistent",
-      "judge_contradiction",
-      "judge_success",
-      "programmatic_reason",
-      "judge_reason",
-      "duration_ms",
-      "input_tokens",
-      "output_tokens",
-      "retry_count",
-      "error_type",
-    ],
-    rows
-  );
-
-  const summary = buildSummary(rows, roundRows, selectedSamples, enabledGroups);
-  fs.writeFileSync(driftBenchmarkSummaryPath, `${summary}\n`, "utf8");
+  persistDriftCheckpoint(rows, roundRows, selectedSamples, enabledGroups);
   return rows;
 }

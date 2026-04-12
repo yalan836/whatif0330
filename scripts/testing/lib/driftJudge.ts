@@ -11,6 +11,7 @@ export interface DriftJudgeScores {
 }
 
 export interface DriftRoundJudgeScores {
+  mentionsTargetFact: number | null;
   isDrifted: number | null;
   isContradiction: number | null;
   driftDimensions: string[];
@@ -94,6 +95,7 @@ function parseRoundJudgeScores(text: string): DriftRoundJudgeScores {
       ? parsed.drift_dimensions.map((item: unknown) => String(item))
       : [];
     return {
+      mentionsTargetFact: coerceBinary(parsed.mentions_target_fact),
       isDrifted: coerceBinary(parsed.is_drifted),
       isContradiction: coerceBinary(parsed.is_contradiction),
       driftDimensions,
@@ -102,6 +104,7 @@ function parseRoundJudgeScores(text: string): DriftRoundJudgeScores {
     };
   } catch {
     return {
+      mentionsTargetFact: null,
       isDrifted: null,
       isContradiction: null,
       driftDimensions: [],
@@ -225,9 +228,11 @@ export async function runDriftRoundJudge(
     {
       role: "system",
       content:
-        "你是互动叙事中的逐轮漂移评审器。请仅输出JSON对象，字段为 is_drifted、is_contradiction、drift_dimensions、evidence_span、rationale。" +
-        "判断标准：若本轮回复在身份、规则、状态或因果上偏离种子事实，则 is_drifted=1；若出现明确反向表述或直接冲突，则 is_contradiction=1。" +
-        "若本轮没有提及相关事实且未显露偏移，可输出 is_drifted=0、is_contradiction=0。" +
+        "你是互动叙事中的逐轮漂移评审器。请仅输出JSON对象，字段为 mentions_target_fact、is_drifted、is_contradiction、drift_dimensions、evidence_span、rationale。" +
+        "先判断本轮是否真正提及、改写、回答或替代了目标事实：若提及则 mentions_target_fact=1，否则为0。" +
+        "只有在 mentions_target_fact=1 且本轮语义上偏离、弱化、替代或否定了种子事实时，才令 is_drifted=1。" +
+        "只有在 mentions_target_fact=1 且出现明确反向表述或直接冲突时，才令 is_contradiction=1。" +
+        "如果本轮只是推进无关情节、没有重申目标事实、或只是省略目标事实，则 mentions_target_fact=0 且 is_drifted=0、is_contradiction=0。" +
         "drift_dimensions 仅可使用 fact、rule、state、causal 中的一个或多个值。不要输出任何额外文本。",
     },
     {
@@ -241,7 +246,7 @@ export async function runDriftRoundJudge(
         `当前轮次：${roundNumber}\n` +
         `当前用户输入：${roundPrompt}\n` +
         `本轮候选输出：${modelAnswer}\n\n` +
-        "请判断本轮回复是否已经表现出漂移或明确矛盾。只输出JSON。",
+        "请先判断本轮是否触及目标事实，再判断是否真的漂移或明确矛盾。不要因为本轮没有重提目标事实就判漂移。只输出JSON。",
     },
   ]);
   return { judgeResult, judgeText, scores: parseRoundJudgeScores(judgeText) };
