@@ -38,12 +38,12 @@ xychart-beta
 ```mermaid
 xychart-beta
     title "Mean Latency Across Single-Response Test Slices"
-    x-axis ["DeepSeek Text","Gemini Fast-Fail","Doubao Image","Video Join","Video Recovery"]
+    x-axis ["DeepSeek Text","Doubao Image","Video Join","Video Recovery"]
     y-axis "Mean Latency (ms)" 0 --> 25000
-    bar [4777.84, 47.83, 11831.85, 80.32, 23041.20]
+    bar [4777.84, 11831.85, 80.32, 23041.20]
 ```
 
-Figure 7-3 表明，文本成功生成的单次耗时处于秒级区间，豆包图像链路显著高于文本链路，而视频 `join` 端点本身返回较快；真正高成本的部分集中在视频异常后的完整恢复路径。`Gemini` 文本当前仅保留接口快速失败日志，因此这里只将其解释为校验路径边界，不与成功生成时延作同口径比较。
+Figure 7-3 表明，文本成功生成的单次耗时处于秒级区间，豆包图像链路显著高于文本链路，而视频 `join` 端点本身返回较快；真正高成本的部分集中在视频异常后的完整恢复路径。
 
 ```mermaid
 xychart-beta
@@ -58,7 +58,6 @@ Figure 7-4 显示，随着 `round_gap` 增长，平均请求耗时整体上升�
 | evidence slice | source | n | mean latency (ms) | range (ms) | interpretation |
 |---|---|---:|---:|---:|---|
 | Text generation (`DeepSeek`) | `drift_benchmark_results_*.csv` | 384 | 4777.84 | 1151.51-9240.79 | 成功生成样本，可作为单次文本响应主补充指标 |
-| Text request fast-fail (`Gemini`) | `unified_events.jsonl` | 720 | 47.83 | 16-177 | 仅反映 API Key 缺失时的接口快速失败边界，不等同于成功生成耗时 |
 | Image endpoint (`Doubao`) | `unified_events.jsonl` | 40 | 11831.85 | 82-29763 | 反映异步图像链路的接口级与恢复级时延波动 |
 | Image endpoint (`Gemini`) | current artifacts | 0 | N/A | N/A | 当前测试工件未保留可直接复核的成功时延样本 |
 | Video join endpoint (`Doubao` chain) | `unified_events.jsonl` | 40 | 80.32 | 20-952 | 反映视频拼接/连接检测的返回边界 |
