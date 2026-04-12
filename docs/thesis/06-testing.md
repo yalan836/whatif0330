@@ -66,6 +66,11 @@ flowchart LR
 | Judge contact / drift | 中间轮中目标事实被触及时的占比，以及在触及时发生语义漂移的比例 | 四组逐轮工件（`drift_benchmark_round_results_*.csv`） | 仅在“触及目标事实”条件下统计，避免无关文本造成虚高漂移率 |
 | Failure-mode coding | 基于日志回放与协议化定性分析得到的失败样本类型归纳，用于解释约束保持边界与异常路径 | 统一事件日志与漂移评测工件（`unified_events.jsonl`、`drift_benchmark_results_*.csv`） | 不作显著性检验，承担机制解释而非数值主指标 |
 | Robustness gain | 修复后复发率下降与恢复成功率提升所体现的可靠性改进 | 回归结果与修复记录工件（`regression_results.csv`、`fix_log` records） | 既可按 issue 聚合，也可做整体趋势解释 |
+| Single-response latency (text) | 单次文本请求从发起到返回的请求级耗时（`duration_ms`），用于补足并发结果之外的单请求响应边界 | 漂移评测明细与统一事件日志工件（`drift_benchmark_results_*.csv`、`unified_events.jsonl`） | `DeepSeek` 以成功生成样本为主；`Gemini` 在当前工件中主要保留接口失败快返日志，因此仅作为补充性接口证据，不与成功生成时延直接并列比较 |
+| Single-response latency (image / video) | 图像与视频链路相关端点的接口级响应或恢复耗时，用于观察多模态异步链路的工程时延边界 | 统一事件日志与回归工件（`unified_events.jsonl`、`regression_results.csv`） | 当前多模态日志以接口级与异常路径为主，应解释为补充性工程证据，而非统一口径的成功生成 benchmark |
+| Context-window growth trend | 随轮次或跨轮间隔增长，观察 `duration_ms`、`input_tokens` 与 `output_tokens` 的变化，用于刻画上下文累积带来的成本边界 | 漂移评测明细与消融工件（`drift_benchmark_results_*.csv`、`ablation_results.csv`） | 作为趋势性指标报告，不将其外推为对所有模型或所有长上下文设置都成立的强因果结论 |
+
+为避免把异步多模态链路与文本主实验混写，本研究对“遗漏指标”的补记采取分层解释策略。文本单次响应耗时主要取自结构化漂移评测明细，其中 `DeepSeek` 成功生成样本可直接用于描述单请求时延与 token 开销；`Gemini` 在当前测试工件中主要保留的是缺失 API Key 时的快速失败日志，因此只用于说明接口校验路径的响应边界。图像与视频侧则采用接口级响应或恢复耗时，分别来自 `unified_events.jsonl` 与 `regression_results.csv`，用于补充说明多模态异步链路的工程成本，而不把这些日志直接等同于统一条件下的成功生成 benchmark。上下文窗口增长趋势则通过 `round_gap`、`duration_ms` 与 token 字段联动观察，作为后续第 7 章解释“长轮上下文累积如何改变时延边界”的直接依据。
 
 验证方式采用保守统计策略：当样本量满足最小统计要求时，对组间差异采用显著性检验并报告置信区间；当样本不足时，仅报告描述统计与趋势，不强行下统计显著性结论。基于上述定义，并发压测负责观察文本主链路在高并发下是否仍保持可控，四组策略对照负责识别不同上下文治理路径在事实一致性与保守安全边界上的差异，问题簇回归复测负责判断异常路径的残留风险与恢复边界，统一事件日志工件（`unified_events.jsonl`）则承担请求级回溯与跨工件解释支撑。覆盖关系如 Figure 6-2 所示。
 
