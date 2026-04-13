@@ -19,10 +19,10 @@
 - 建议内容：左侧“传统单模型对话链路”，右侧“What-if 多模态编排链路”，中间标出主要痛点（时延、失败恢复、可观测性、上下文膨胀）
 - 章节引用：`docs/thesis/01-introduction.md` 中 1.1 或 1.5 首次引用并给出图注
 
-## Figure 4-2（运行时界面与状态绑定图）素材要求
-- 文件名：`game-main-ui+en.png`
-- 存放位置：`docs/thesis/images_en/game-main-ui+en.png`
-- 用途说明：不是纯展示截图，而是用于说明主交互界面组件如何把叙事视口、交互输入、多模态反馈与状态面板组织成同一运行时闭环
+## Figure 4-2（状态优先与多模态回填分层控制流图）素材要求
+- 当前文件名：`Figure 4-2. Logic flow of state-priority prompting, structured validation, and asynchronous multimodal fill-back.png`
+- 当前存放位置：`docs/images/Figure 4-2. Logic flow of state-priority prompting, structured validation, and asynchronous multimodal fill-back.png`
+- 用途说明：分层方法流程图（Swimlane-style Method Flow）。展示纵向主流程与横向职责分层（玩家输入、状态优先 Prompt 组装、结构化解析提交、异步多模态回填）。核心用于证明系统并非纯聊天生成，而是具有结构化状态前置校验与异步降级能力的工程闭环。
 - 章节引用：`docs/thesis/04-technical-design.md`
 
 ## Figure 4-3（状态仲裁工作流图）素材要求

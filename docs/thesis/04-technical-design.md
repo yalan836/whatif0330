@@ -1,7 +1,19 @@
 # 04 System Design
 
-## 4.1 System Architecture and Design
-本文采用前后端协同的 Web 应用工程架构：前端负责交互编排与状态呈现，后端负责模型路由、任务编排与日志追踪。玩家动作首先进入前端控制层并被规范化为可执行请求，随后由服务层将请求分发至文本、图像、视频三条能力链路。该架构的关键在于多轮交互中的可持续性，包括状态一致性、失败可恢复性与链路可观测性。为保证回合推进连续，系统采用“文本先返回、图像后补齐、视频异步轮询”的分层反馈机制，使用户在高延迟生成任务下仍可维持交互节奏。该取舍与“尾延迟主导整体体验”的工程认识一致，也构成了后文评估系统主链路稳定性的结构前提。整体架构示意如 Figure 4-1 所示[23]。
+## 4.1 Theory-to-Design Mapping
+文献调研显示，`Cavazza` 强调角色驱动互动叙事中的角色一致性与可行动机[6]，`Riedl and Young` 强调 plot 与 character 之间的平衡[7]，`Campbell` 提供了章节推进与关键转折的结构性理解[8]，而 `Mateas and Stern` 则强调互动戏剧中玩家输入、角色反应与戏剧张力之间的动态耦合[9]。因此，本文并将这些理论压缩为系统中的状态字段、规则边界、因果追踪和多轮回合约束，使叙事控制能够在真实 Web 工程环境中持续执行。
+
+| narrative element | theoretical basis | system-level realization |
+|---|---|---|
+| Character consistency | role-driven interactive storytelling [6][9] | 角色身份、关系、物品与关键条件被保存为结构化状态；模型输出后的事实提交以状态容器为准，避免自由叙事反向改写角色设定 |
+| Plot-character balance | narrative planning [7] | 剧情推进由文本模型生成，但状态更新、选项生成和规则检查共同约束角色能做什么、不能做什么 |
+| Chapter progression and dramatic beats | classical narrative structure [8] | 章节化回合推进、关键任务目标与条件触发共同形成“阶段推进”边界，避免长对话完全失去结构收束 |
+| Player agency under constraints | interactive drama and player intervention [6][9] | 玩家可以通过自由输入或选项改变行动路径，但系统仍通过世界规则、状态快照和历史回注维持可执行边界 |
+| Causal continuity | narrative planning and dramatic coherence [7][9] | 历史事件以消息流形式保存，并在回合生成前进行选择性回注，使后续回答能追踪原因、结果与前置条件 |
+
+## 4.2 System Architecture and Design
+本文采用前后端协同的 Web 应用工程架构：前端负责交互编排与状态呈现，后端负责模型路由、任务编排与日志追踪。玩家动作首先进入前端控制层并被规范化为可执行请求，随后由服务层将请求分发至文本、图像、视频三条能力链路。该架构的关键在于多轮交互中的可持续性，包括状态一致性、失败可恢复性与链路可观测性。为保证回合推进连续，系统采用“文本先返回、图像后补齐、视频异步轮询”的分层反馈机制，使用户在高延迟生成任务下仍可维持交互节奏。
+整体架构示意如 Figure 4-1 所示[23]。
 
 ```mermaid
 graph TD
@@ -31,88 +43,64 @@ graph TD
 ```
 *Figure 4-1. System architecture linking frontend orchestration, backend route handlers, and external multimodal services.*
 
-为了让抽象架构与真实可运行原型建立对应关系，本章保留主界面截图作为界面锚点。该图对应主交互界面组件（`MainGameUI`）中的真实运行时组合：剧情主视口、选项与自由输入区共同承接玩家交互，状态面板、库存、地图与物理状态则读取 `Zustand` 驱动的集中状态容器。因此，Figure 4-2 的作用是把“叙事反馈—状态回写—交互输入”三者在同一屏幕中的耦合关系可视化。真实运行界面如 Figure 4-2 所示。
+## 4.3 Design Rationale and Technology Choices
+技术栈层面，系统采用 Next.js + TypeScript 作为全栈承载框架，以统一前后端工程边界与部署路径；状态管理采用集中式 Store，以保证章节推进、物品状态和运行时事实在同一状态容器中保持一致。上述选型的意义并不在于追求框架新颖性，而在于为后文关于稳定性、可恢复性与可观测性的论证提供统一、可追踪的工程基础。
 
-![Figure 4-2 Main Runtime Interface](images_en/game-main-ui+en.png)
-*Figure 4-2. Runtime interface mapped to narrative history, player input, and state-container-driven panels in the implemented main interaction component.*
+在能力组织上，系统采用文本、图像、视频分工明确的多模型编排策略：文本链路负责剧情推进与结构化输出，图像链路负责场景可视化，视频链路负责动态镜头扩展。这种拆分的核心理由是将高时延多模态任务与文本主链路解耦，避免图像和视频生成阻塞叙事推进；与此同时，集中状态容器与结构化日志也使状态约束、异常恢复与结果复盘能够在同一工程边界内被持续追踪。
 
-核心请求链路遵循“玩家输入→结构化推理→状态更新→多模态回放”的时序范式。每轮先由文本模型生成叙事与结构化状态更新，再由图像链路产出当轮场景，最后以当轮图像作为视频首帧触发视频任务并轮询结果。该链路通过异步与降级策略避免高时延阻塞主交互线程，确保章节回合可持续推进。链路级时序关系如 Figure 4-3 所示。
+## 4.4 Data Manipulation Techniques
+### 4.4.1 Acquisition
+在数据获取阶段，系统将多轮交互中的用户输入、模型输出、状态变化与异常事件统一记录为可回溯的消息流和结构化日志。对记忆治理而言，直接进入处理链的原始数据包括最近窗口中的即时上下文、较早历史中的候选记忆片段，以及生成前必须显式注入的状态快照。通过这种采集方式，后续排序与筛选面对的是统一格式的历史事件，而非分散的自然语言片段。
 
-```mermaid
-flowchart TD
-    Start(["Receive Player Input (Option / Free Text)"]) --> Assemble["Assemble Context (History + Player State + World Rules)"]
-    Assemble --> StatePriority["Inject Structured State Snapshot<br/>(state constraints before recalled history)"]
-    StatePriority --> PromptGen["Generate Structured Prompt<br/>(prompt-template module)"]
-    PromptGen --> LLMCall{"Call LLM<br/>(frontend AI service layer)"}
-    
-    LLMCall -->|"Success"| Parse["Parse Returned JSON Data"]
-    LLMCall -->|"Failure/Timeout"| Retry["Retry Strategy / Error Notice"]
-    Retry --> LLMCall
-    
-    Parse --> Extract["Extract: Narrative, Options, State Updates (HP/Items), Storyboard Prompts"]
-    Extract --> Validate["State Validation & Arbitration<br/>(check structured update before commit)"]
-    Validate --> UpdateStore["Update Central State Container"]
-    
-    UpdateStore --> UIRender["Immediately Render Latest Narrative and State Panels"]
-    UpdateStore --> Placeholder["Create StoryboardItem Placeholder (isGenerating=true)"]
-    
-    Placeholder --> ImageGen["Async Image Generation API Call (Doubao First, Gemini Fallback)"]
-    
-    ImageGen -->|"Image URL Returned"| VideoGen["Create Async Video Task (with First Frame and Camera Motion)"]
-    ImageGen -->|"Failure"| Fallback["Graceful Degradation (Reuse Previous Frame)"]
-    
-    VideoGen --> PollStatus{"Poll Task Status (Every 5s)"}
-    PollStatus -->|"Running"| PollStatus
-    PollStatus -->|"Succeeded"| End(["Write Video URL into Placeholder and Display Dynamic Visual Asset"])
-    PollStatus -->|"Failed / Timeout"| Fallback
-    
-    Fallback --> End(["Display Static Image and Clear Loading State"])
+### 4.4.2 The Manipulation: Scoring and Sorting
+在处理阶段，系统首先对候选记忆进行加权评分，再根据得分进行筛选。其抽象形式可写为：
+
+$$
+S = w_1R + w_2I + w_3S
+$$
+
+其中，左侧的 $S$ 表示最终记忆分值；$R$ 表示当前查询与候选记忆之间的相关性，$I$ 表示该记忆在时间序列中的重要性或持续影响，右侧的 $S$ 表示与角色或状态约束相关的附加权重。系统据此对候选记忆按分值降序排列，在固定预算下保留少量高分片段；随后再按原始时间顺序重排，以避免仅凭分值筛选造成叙事时序断裂。
+
+### 4.4.3 Output
+处理阶段的输出不是单一分数，而是一个供生成阶段直接使用的上下文包：其中包含被筛出的历史片段、固定最近窗口以及前置状态快照。换言之，输出结果的目标不是简单“找回更多历史”，而是在有限上下文预算下，把最可能影响后续事实、规则、状态与因果判断的证据组织为最终输入，并交给后续文本生成链路使用。
+
+## 4.5 Code Explanation
+### 4.5.1 Pseudocode of the Memory-Selection Pipeline
+为说明上述公式如何转化为真实运行流程，Figure 4-2 将核心逻辑流压缩为一条从上下文组装、状态约束、结构化校验到多模态异步回填的执行链。
+
+![Figure 4-2. Logic flow of state-priority prompting, structured validation, and asynchronous multimodal fill-back.](../images/Figure%204-2.%20Logic%20flow%20of%20state-priority%20prompting,%20structured%20validation,%20and%20asynchronous%20multimodal%20fill-back.png)
+*Figure 4-2. Logic flow of state-priority prompting, structured validation, and asynchronous multimodal fill-back.*
+
+对应的伪代码可概括为：
+
+```text
+Algorithm 4-1 Memory Selection and Runtime Commit
+Input: message stream M, latest query q, state snapshot X, context limit L, recall budget K
+Output: final context C and validated runtime updates
+
+1. Split M into recent window R_recent and historical candidates H
+2. For each memory h in H:
+3.     Compute relevance R(h, q)
+4.     Compute temporal importance I(h)
+5.     Compute source/state weight S(h)
+6.     Score(h) = w1 * R(h, q) + w2 * I(h) + w3 * S(h)
+7. Sort H by Score(h) in descending order
+8. Keep Top-K memories and reorder them chronologically
+9. Compose final context C = [state snapshot X; selected memories; recent window]
+10. Call text model with C
+11. Parse structured output and validate state updates
+12. Commit validated state updates into runtime store
+13. Launch asynchronous image/video generation and fill results back into storyboard
 ```
-*Figure 4-3. Core interaction workflow with state-priority prompting, structured update validation, and graceful multimodal fallback.*
 
-## 4.2 Design Rationale, Technologies, and Core Mechanisms
-技术栈层面，系统采用 Next.js + TypeScript 作为全栈承载框架，以统一前后端工程边界与部署路径；状态管理采用集中式 Store 以保证章节推进与物品状态更新一致。上述技术选型的意义，不在于追求框架新颖性，而在于让后文关于稳定性、可恢复性与可观测性的论证具备统一且可追踪的工程基础。模型层面则采用多模型编排策略：文本推理负责剧情推进与结构化输出，图像模型负责场景可视化，视频模型负责动态镜头扩展，以避免多模态资产补全阻塞叙事主线生成。
+在逻辑层面，该流程意味着：输入消息流后，系统先划分最近窗口与候选历史；再对候选历史计算分值、执行降序排序并保留前 $K$ 条；随后按时间顺序重排，并与状态快照、最近窗口共同组成最终上下文。文本模型返回后，系统只解析并提交通过校验的结构化状态增量，而图像与视频链路则以异步方式回填到同一轮的分镜记录中。
 
-在机制层，动态记忆流是本章最核心的设计。为了降低长对话导致的上下文漂移，系统将历史交互拆分为原子事件并进行检索回注，在有限上下文预算内保持剧情与角色一致性。本文采用的 `Proposed` 方法以向量化检索作为历史召回主机制：系统先保留固定最近窗口，再对其余历史事件生成语义向量表示，并依据与当前输入的相似度选出少量高相关片段回注上下文，从而在受限预算内优先保留对后续事实、规则、状态与因果判断具有约束力的历史证据。
+### 4.5.2 Mapping from Formula to Implementation
+在实现层，评分公式对应到 `app/api/ai/text/route.ts` 中的 `computeImportanceScore()`：该函数把 token overlap、时间位置和角色权重组合为候选记忆的最终分值。随后，`buildMessagesByExperiment()` 负责执行最近窗口切分、候选历史评分、Top-K 筛选以及最终上下文拼接，因此该函数承担了从理论公式到运行时输入组织的关键桥接作用。
 
-这一设计服务于本文的核心目标，即在实时文本主链路中同时维持响应速度、跨轮一致性与检索有效性。对于互动叙事场景而言，影响后续生成质量的关键不只是“保留更多历史”，而是能否稳定命中真正决定后续判断的叙事锚点。因此，本文在实现层采用“最近窗口 + 向量召回 + 固定上限筛选”的组织方式，将长上下文治理明确落实为可运行、可复核的系统机制。
+同一文件中还保留了 `selectEmbeddingRelevantMessages()` 与 `computeCosineSimilarity()`，用于实现基于向量表示的语义检索路径。这意味着代码层并不是只有一种记忆处理策略，而是同时包含“加权评分排序”与“语义相似检索”两类路径，从而使论文中的处理公式和对照机制都能在实际实现中找到明确落点。
 
-同样需要说明的是，上述检索流程并不宣称已经达到全局最优，而是作为本文在统一工程约束、统一上下文预算与统一评测协议下采用的正式实现方案。与结果章中的 Baseline A/B/C 相比，本文方法的区别不在于单纯增加历史数量，而在于通过向量召回更稳定地保留对后续叙事约束最关键的历史线索。
+### 4.5.3 State Commit and Multimodal Fill-back
+在状态提交与结果回填层，`src/hooks/useGameActions.ts` 负责把结构化输出写入运行时状态：文本返回后，系统通过 `setGameState(...)` 与 `setOptions(...)` 提交世界规则、地图节点、当前位置和历史记录，而不是直接从自由叙事文本反向推断系统事实。与之对应，`src/store/gameStore.ts` 提供了统一的运行时状态容器，使库存、章节、地图、物理状态与 `storyboard` 在同一事实来源中被维护。
 
-## 4.3 Data Manipulation Techniques
-数据处理遵循“采集—标准化—检索—回注—审计”闭环。采集阶段将每轮输入、模型输出、状态更新与异常事件统一为结构化记录；标准化阶段将非结构化文本映射为可索引字段；检索阶段对历史事件构建向量表示，并结合当前输入完成语义召回；回注阶段将召回片段压缩后注入提示上下文；审计阶段通过请求级追踪标识串联端到端链路，支持结果复盘与失败定位。该处理流程确保数据既服务实时推理，也服务实验复现。
-
-在多模态数据处理上，系统将文本、图像、视频结果统一映射到同一回合语义坐标。文本负责“语义主线”，图像负责“场景锚点”，视频负责“时间扩展”；三者通过回合编号与状态快照绑定，避免跨回合错配。若图像或视频链路失败，系统触发平滑降级并保留主线推进，防止回合中断导致的体验断裂。
-
-## 4.4 System Mechanisms and Layered Realization
-从系统实现机制看，整套方案可分为四个层次：交互控制层负责接收玩家输入并驱动回合状态迁移；服务编排层负责封装文本、图像、视频调用与错误处理；路由与代理层负责统一外部模型请求入口与鉴权边界；日志与追踪层负责链路审计、异常归因与实验复核。上述分层的目的，在于实现“叙事逻辑、模型能力与工程鲁棒性”的物理与逻辑解耦。
-
-在上述分层之外，还需要明确一个更关键的裁决原则：系统的唯一事实来源不是检索出的历史片段，也不是模型生成的自由叙事文本，而是结构化运行时状态。历史上下文机制的职责是为模型提供回忆线索，状态容器的职责则是保存当前回合结束后真正可执行的事实结果。当前链路中，这一优先级关系体现在两个环节：其一，在生成前将关键结构化状态以前置约束形式注入模型上下文，以降低输出与现态冲突的概率；其二，在生成后仅将经过结构化解析的状态更新提交为系统事实，再由界面据此完成渲染。
-
-对于 Figure 4-3 中的“State Validation & Arbitration”节点，其核心抽象可以概括为一项基本原则：结构化状态优先于叙事文本（Structured State > Narrative Text）。即结构化状态是系统可执行事实的唯一依据，而叙事文本仅为模型生成的可视化结果。该节点将这一裁决边界落实为两项核心动作：
-前置约束（生成前）：将关键状态作为条件前置，降低模型输出与当前事实冲突的概率。
-单向解析（生成后）：坚持“先解析、后提交”，即严格从结构化输出中提取状态更新并写入系统，绝对禁止从自由叙事文本中反向推断或覆写世界事实。
-
-关键流程上，系统在单回合内优先保证叙事反馈速度，再补全视觉资产；在多回合上优先保证状态一致，再优化生成质量。这种“先可用、后增强”的实现策略确保系统在真实 API 波动条件下仍具备可运行性与可解释性。需要再次强调的是，状态一致性的实现依赖结构化状态容器对系统事实的统一持有与提交，而动态记忆流只作为生成前的历史增强模块存在。动态记忆流检索流程如 Figure 4-4 所示。
-
-```mermaid
-flowchart TD
-    A["Player Input (round t)"] --> B["Memory Stream Update<br/>(memory stream storage)"]
-    B --> C["Context Partitioning"]
-    
-    C -- "slice(-15)" --> D["Recent Context<br>(Top 15 latest events)"]
-    C -- "remaining" --> E["Historical Candidates"]
-    
-    E --> F["Vector Retrieval<br/>(semantic similarity over encoded history)"]
-    F --> G["Top-K Filter<br/>(fixed recall upper bound; Top 5 recalled events)"]
-    
-    G --> G1["Chronological Sort"]
-    
-    D --> H["Context Injection<br>(LLM prompt assembly)"]
-    G1 --> H
-    
-    H --> I["Text Generation + State Update"]
-    I --> J["Image / Video Async Pipeline"]
-    I --> K["Trace Logging & Audit"]
-```
-*Figure 4-4. Dynamic memory flow retrieval with recent-window preservation, vector-based historical recall, and fixed-budget context injection.*
+多模态部分同样在 `src/hooks/useGameActions.ts` 中完成。系统先创建当前回合的 `storyboard` 条目，再调用 `generateImage(...)` 与 `generateVideo(...)` 异步补全资源，并在成功后把 `imageUrl` 与 `videoUrl` 回填到对应分镜项中。由此，第四章提出的“状态优先、文本先行、多模态异步补齐”并不是抽象原则，而是在具体模块与函数层面被明确实现的运行逻辑。

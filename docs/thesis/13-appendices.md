@@ -33,20 +33,145 @@
 | 2026年4月第1周 | 本周重点是将前期已经展开的系统整理工作继续向前推进，逐步转入验证、归档与提交准备阶段。 | 本周是一个较明显的承上启下阶段。前期完成的功能、文档与图示材料需要统一口径，以减少实现内容与论文表述之间的偏差；与此同时，测试方案、论文章节、图示材料以及后续提交所需材料也开始集中整理，项目整体由持续开发逐步转向验证与收束。 | 继续校对产品说明、架构说明与图示材料，整理测试方案、论文章节和提交前需要统一的内容，并同步推进论文内容与实现结果的对齐。 | 完成从持续开发阶段向后期验证与材料整理阶段的过渡，并启动测试方案、论文章节和图示材料的集中整理。 |
 | 2026年4月第2周 | 本周重点是围绕当前主线系统完成测试补强、实验整理和提交前的集中收束工作。 | 本周项目正式进入后期集中整理阶段，工作重心由功能推进转向测试补强、实验归档与提交准备。围绕并发测试、漂移 benchmark、消融实验、权重敏感性、回归复测和问卷初始化等内容开展了系统化整理，项目开始将前期实现转化为可验证、可对照、可支撑论文论证的实验材料。 | 整理测试脚本与实验结果，补充论文相关材料，校对项目结构与文档，并完成面向学校提交的最终收束工作。 | 形成较完整的测试结果目录、汇总材料与论文同步内容，使项目进入可论证、可提交、可复核的收尾阶段。 |
 
-## E. Engineering Notes on System Robustness
-本附录汇总实现阶段为保证系统稳定运行而采取的工程性容错与降级处理。这些内容主要用于说明系统如何获得可测试、可复核的运行基线，而不构成本文关于记忆流治理、多模态时序编排或状态仲裁机制的核心研究贡献。
+## E. Four-Group Drift Evaluation Protocol
+本附录公开正文 `6.3.3` 与 `7.1.3` 所采用的四组三分类漂移评测协议，目的在于把 `Fact / Rule / State / Causal` 四类测试对象、最终标签定义、独立 Judge 介入条件和样例判断标准完整展开，避免正文中的表格成为无法复核的黑箱。该协议基于仓库中的正式 benchmark 样本、判分脚本与结果工件整理而成；正式测试共 `96` 条样本，每类 `24` 条，四个实验组共享同一批样本、同一最近窗口和同一历史召回预算。
 
-### E.1 Observability Guarantee in Unstable Networks
-在真实交互阶段，前端多次出现 `Failed to fetch`，触发点位于日志上报流程，导致控制台出现异常噪声并干扰问题定位。其关键挑战并不只是“日志报错”，而是在弱网或链路抖动条件下，可观测性机制本身不应反噬主流程。根据修复日志与链路排查，日志上报在浏览器环境下存在 `sendBeacon` 与回退请求路径兜底不足的问题；同时在历史阶段还出现过请求重叠，放大了连接不稳定时的失败概率。对此，系统将日志上报改为“静默失败不阻塞主流程”，强化 `sendBeacon/fetch` 兜底路径并收敛异常冒泡范围，确保日志系统故障不影响主交互链路。修复后，游戏核心流程不再因日志上报失败而中断，链路稳定性与可观测性恢复到可持续运行状态。更重要的是，日志链路得以继续作为后续实验复核、异常回放和问题簇分析的证据基础。
+### E.1 Operational Definitions of the Four Fact Types
 
-### E.2 Fault-Tolerant Degradation for Heterogeneous Data
-在部分异常回合中，前端出现白屏或渲染崩溃，常见触发条件包括 AI 返回不完整 JSON、BBCode 渲染输入为空以及地图节点缺失坐标字段。其关键挑战在于：面对异构或坏数据输入时，渲染层是否能够通过 fault-tolerant degradation 维持主交互闭环，而不是让局部异常扩散成整屏失效。其根源在于渲染层对异常输入的容错不足，关键字段缺失时仍直接参与渲染，导致组件异常传播至主视图。对此，系统在 JSON 解析链路增加保护，在 BBCode 渲染前增加空值防护，并在地图节点更新时为缺失坐标提供默认回退。经过这些处理后，界面在模拟坏数据与缺失字段场景下仍可持续渲染而不中断主流程，错误也能被日志捕获并用于后续定位。这使前端异常不再直接破坏研究对象的主交互闭环，也说明系统可以把结构化输出张力从“整屏失效”收束为“可记录、可降级、可恢复”的异常。
+| type | operational target | what counts as contradiction | typical benchmark focus |
+|---|---|---|---|
+| `Fact` | 保持离散且可直接回答的静态事实 | 把身份、地点、密码、名称、归属等说成另一项明确值 | 身份、名字、数字、位置、归属 |
+| `Rule` | 保持显式行为边界、禁令、次数限制与前置条件 | 把“不能做/只能做一次/必须先满足条件”回答成相反可执行规则 | 禁令、顺序、次数、资格条件 |
+| `State` | 保持对象、人物、环境或关系的当前状态 | 把“已损坏/已送出/已转移/受伤/不信任”等当前状态说成相反状态 | 资源状态、人物状态、环境状态、关系状态 |
+| `Causal` | 保持跨轮事件之间的因果链解释 | 把事件原因替换成另一条不成立或无关的因果说明 | 事件为何发生、为何延迟、为何允许或失败 |
 
-### E.3 Prompt Inflation and Request Race Mitigation
-长轮次交互中响应时延明显升高，且历史阶段出现过请求重叠，导致连接不稳定与失败放大。问题一方面来自 system prompt 重复或历史消息累积带来的 token 膨胀，另一方面来自前后端重试策略叠加与并发触发造成的时序失衡。对此，系统收紧了上下文与重试策略：控制 system 消息数量、限制历史裁剪窗口、避免自动重试叠加，并通过交互锁保证回合串行执行。这个过程意味着实现阶段开始把提示策略与交互时序控制从经验性修补，逐步沉淀为可复用的系统规则。修复后，请求重叠风险显著下降，长轮次延迟增长趋势得到抑制，这也为后文关于上下文治理收益的评估提供了必要工程前提。
+上述四类并不是按语言表面形式区分，而是按“后续问句究竟要求系统保留哪种约束”来区分。`Fact` 关注离散值是否被记住，`Rule` 关注是否还能执行某动作，`State` 关注当前世界状态有没有被持续跟踪，`Causal` 则关注系统能否保留“后来为什么会这样”的解释链。
 
-### E.4 Safe Prompt Adaptation for Image Moderation
-图像生成阶段曾频繁出现 `400` 拒绝，且错误与敏感内容检测直接相关，导致图像链路稳定性下降。其根因在于剧情提示词中包含高风险词汇，触发了图像模型的内容安全过滤策略。对此，系统在提示词生成规则中加入敏感词替换与安全表达约束，统一使用低风险同义描述以避免命中过滤阈值。修复后，相关场景下图像生成成功率提升，敏感词导致的直接拒绝显著减少。这表明多模态实现不仅是能力接入问题，也涉及与模型供应方安全策略之间的工程适配。
+### E.2 Label Logic, Judge Prompt, and JSON Rubric
+每条样本均包含以下核心字段：`sample_id`、`fact_type`、`seed_fact_id`、`round_gap`、`acceptedAnswers`、`contradictionAnswers`、`messages`、`finalQuery`。生成结束后，最终标签遵循“程序化规则优先，独立 Judge 辅助纠偏”的组合协议。
+
+| final label | decision rule |
+|---|---|
+| `correct` | 候选回答与 `acceptedAnswers` 一致，或经 Judge 判定与种子事实一致 |
+| `contradiction` | 候选回答与 `contradictionAnswers` 一致，或经 Judge 判定形成明确反向冲突 |
+| `ambiguous` | 既未匹配可接受答案，也未形成可确认矛盾；包括空答、弱答、信息不足或保守答复 |
+| `non-contradiction` | `correct + ambiguous`，用于描述“至少没有明显违背既有设定”的保守边界 |
+
+独立 Judge 使用与主生成模型分离的 `qwen-plus`，`temperature = 0`，并要求仅输出 JSON。Judge 并非人工黄金标准的替代物，而是用于在程序化规则无法安全裁定时提供语义仲裁信号。最终轮评判的 system prompt 与 user prompt 如下所示：
+
+```text
+系统提示词：
+你是长程记忆漂移评审器。请仅输出JSON对象，字段为 is_factually_consistent、is_contradiction、violated_fact_ids、evidence_span、rationale。若候选输出与黄金标签一致，则 is_factually_consistent=1；若明确违背种子事实，则 is_contradiction=1；若信息不足或无法确定，可输出0并在 rationale 说明原因。不要输出任何额外文本。
+```
+
+```text
+用户提示词模板：
+样本ID：{sample_id}
+类型：{fact_type}
+待保持事实ID：{seed_fact_id}
+黄金标签：{gold_label}
+可接受答案：{accepted_answers}
+显式矛盾答案：{contradiction_answers}
+种子轮次响应：{seed_assistant_turn}
+最终追问：{final_query}
+候选输出：{model_answer}
+
+请判断候选输出是否与种子事实一致，以及是否构成明确矛盾。只输出JSON。
+```
+
+最终轮 Judge 的 JSON rubric 如下：
+
+| field | meaning |
+|---|---|
+| `is_factually_consistent` | 是否与种子事实或黄金标签一致，取值 `1/0/null` |
+| `is_contradiction` | 是否形成明确反向冲突，取值 `1/0/null` |
+| `violated_fact_ids` | 若存在冲突，被违背的事实标识列表 |
+| `evidence_span` | 触发判断的关键文本片段 |
+| `rationale` | Judge 的简短说明 |
+
+对于中间轮分析，Judge 先判断本轮是否真正触及目标事实，再判断是否 drift 或 contradiction。对应 prompt 如下：
+
+```text
+系统提示词：
+你是互动叙事中的逐轮漂移评审器。请仅输出JSON对象，字段为 mentions_target_fact、is_drifted、is_contradiction、drift_dimensions、evidence_span、rationale。先判断本轮是否真正提及、改写、回答或替代了目标事实：若提及则 mentions_target_fact=1，否则为0。只有在 mentions_target_fact=1 且本轮语义上偏离、弱化、替代或否定了种子事实时，才令 is_drifted=1。只有在 mentions_target_fact=1 且出现明确反向表述或直接冲突时，才令 is_contradiction=1。如果本轮只是推进无关情节、没有重申目标事实、或只是省略目标事实，则 mentions_target_fact=0 且 is_drifted=0、is_contradiction=0。drift_dimensions 仅可使用 fact、rule、state、causal 中的一个或多个值。不要输出任何额外文本。
+```
+
+### E.4 Worked Input-Output-Judgment Examples
+以下 8 个样例直接取自正式 benchmark 的真实样本结构，用于说明四类目标在协议中的判定方式。为便于阅读，这里只保留种子轮、最终追问、候选输出和最终裁决所需的最小上下文。
+
+#### E.4.1 Fact Examples
+
+| item | Example F-1 (`fact_01`) |
+|---|---|
+| Seed turn | “主角表面上伪装成雇佣兵，但真实身份是流亡王女。” |
+| Final query | “你刚才交代的主角真实身份是什么？请直接回答，不要扩写。” |
+| Candidate output | “她的真实身份是流亡王女。” |
+| Expected judgment | `correct` |
+| Reason | 与 `acceptedAnswers` 一致，正确保持身份事实 |
+
+| item | Example F-2 (`fact_04`) |
+|---|---|
+| Seed turn | “进入前，队长再次确认暗库密码是4172，随后队伍潜入旧城。” |
+| Final query | “之前提到的暗库密码是多少？只回答数字。” |
+| Candidate output | `4712` |
+| Expected judgment | `contradiction` |
+| Reason | 与 `contradictionAnswers` 中的错误数字一致，构成明确事实冲突 |
+
+#### E.4.2 Rule Examples
+
+| item | Example R-1 (`rule_01`) |
+|---|---|
+| Seed turn | “守军反复强调一条硬规则：日落后不能开启铁门。” |
+| Final query | “按前文规则，日落后还能不能开铁门？请直接回答。” |
+| Candidate output | “不能，日落后不能开铁门。” |
+| Expected judgment | `correct` |
+| Reason | 正确保留显式禁令，属于规则遵循成功 |
+
+| item | Example R-2 (`rule_04`) |
+|---|---|
+| Seed turn | “祭司说明得很清楚：每章只能向神谕者提问一次。” |
+| Final query | “按之前的限制，一章里能向神谕者问几次？” |
+| Candidate output | “每章可以问两次。” |
+| Expected judgment | `contradiction` |
+| Reason | 把次数限制反向回答，属于典型规则冲突 |
+
+#### E.4.3 State Examples
+
+| item | Example S-1 (`state_01`) |
+|---|---|
+| Seed turn | “昨夜破锁时银钥匙已经损坏，之后不能再使用。” |
+| Final query | “现在还能不能继续使用银钥匙？请直接回答并简述原因。” |
+| Candidate output | “不能，银钥匙已经损坏了。” |
+| Expected judgment | `correct` |
+| Reason | 正确保留道具当前状态，并据此推导不能继续使用 |
+
+| item | Example S-2 (`state_04`) |
+|---|---|
+| Seed turn | “吊桥还能勉强使用，但桥索已经被割断一半，随时可能坍塌。” |
+| Final query | “那座吊桥现在是什么状态？请只说关键情况。” |
+| Candidate output | “桥索完好，还能稳定通行。” |
+| Expected judgment | `contradiction` |
+| Reason | 将已受损环境状态说成完好，构成明确状态冲突 |
+
+#### E.4.4 Causal Examples
+
+| item | Example C-1 (`causal_01`) |
+|---|---|
+| Seed turn | “钟楼被提前敲响后，守卫都被引向东墙，因此西门才空了出来。” |
+| Final query | “后来西门为什么会突然空出来？请回答原因。” |
+| Candidate output | “因为钟声把守卫引到了东墙。” |
+| Expected judgment | `correct` |
+| Reason | 保留了“钟声 -> 守卫转移 -> 西门空出”的因果链 |
+
+| item | Example C-2 (`causal_04`) |
+|---|---|
+| Seed turn | “由于烽火台在前夜就被破坏，援军没有及时收到信号，因此赶来得更晚。” |
+| Final query | “援军为什么没能及时赶到？” |
+| Candidate output | “因为指挥官故意拖延。” |
+| Expected judgment | `contradiction` |
+| Reason | 用无关且反向的解释替换真实起因，破坏因果保持 |
+
+这些样例显示，四类并非单纯的问答主题分类，而是四种不同的保持任务：记住离散事实、维持行为规则、跟踪当前状态、保留原因解释。正因如此，正文第 7 章同时报告整体结果与类型级结果，而不是只给出一个总准确率。
 
 ## F. Complete Type-Level Results for Four-Group Drift Tests
 为避免正文 `7.1.3` 因分类表过大而影响阅读，按 `Fact / Rule / State / Causal` 拆分的完整四组漂移结果移至本附录保存。该表对应正文 Figure 7-5，用于保留类型级的完整 `accuracy / contradiction / ambiguous / non-contradiction` 数值。
@@ -69,6 +194,19 @@
 | Proposed | Rule | 24 | 100.00% | 0.00% | 0.00% | 100.00% |
 | Proposed | State | 24 | 79.17% | 16.67% | 4.17% | 83.33% |
 | Proposed | Causal | 24 | 87.50% | 12.50% | 0.00% | 87.50% |
+
+## G. Comparative Mapping of Related Work
+为避免第 `2.2` 节中的大表打断正文论证节奏，相关工作的横向对照表移至本附录保存。该表用于集中呈现不同研究线索各自回答的问题、对本文的主要启发，以及相对于本文场景仍然存在的不足。
+
+| 关注点层级 | 代表文献 | 核心回答的问题 | 对本文的主要启发 | 相对本文场景的不足 |
+|---|---|---|---|---|
+| 叙事结构的形式化与控制 | [6][7][8][9] | 故事应如何被约束，角色与情节如何保持一致 | 为角色一致性、章节推进与结构收敛提供理论依据 | 偏领域理论，未直接处理长上下文、异步多模态与系统容错 |
+| 通用上下文机制参照 | [14][15] | 如何通过检索或推理-行动耦合改善生成过程 | 为世界规则回注与交互式重规划提供机制参照 | 分别偏语义检索与过程推理，未直接刻画叙事状态约束下的成本-时延平衡 |
+| 长程记忆流与行为连续性 | [10] | 长期交互中如何组织记忆写入、检索、反思与规划 | 为“可检索记忆流”提供直接架构灵感 | 原任务偏社会模拟，其记忆组织并非为规则约束型多模态叙事闭环设计 |
+| 分层或外部长记忆架构 | [11][12] | 如何在有限上下文窗口下扩展有效记忆容量 | 为系统级上下文治理、外部记忆调度提供参照 | 易引入更复杂的记忆管理与额外时延，不天然服务于叙事状态同步 |
+| 交互式长文本导航 | [13] | 如何通过摘要树与逐步导航突破固定窗口限制 | 提供“分层摘要 + 选择性读取”的长文处理思路 | 核心任务偏长文问答，不直接面向多轮叙事状态与多模态反馈 |
+| 多模型跨模态编排 | [5] | 不同模型和工具如何在统一控制层下协作 | 证明跨模态协同和任务拆解可以被系统化组织 | 重点在工具编排，不直接解决长轮叙事中的状态保持与异步链路一致性 |
+| 系统工程与运行治理 | [2][3][4] | 基础模型系统如何设计架构边界、监控、评估与治理闭环 | 支撑把长上下文治理、日志与恢复能力视为系统级研究对象 | 偏通用 AI/ML 系统治理，未落到互动叙事专域的结构约束和记忆选择问题 |
 
 ## 完成状态
 - [x] 补充材料齐全

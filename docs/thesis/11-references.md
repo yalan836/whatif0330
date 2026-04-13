@@ -28,7 +28,13 @@
 21. Zheng, L., Chiang, W.-L., Sheng, Y., Zhuang, S., Wu, Z., Zhuang, Y., Lin, Z., Li, Z., Li, D., Xing, E. P., Zhang, H., Gonzalez, J. E., & Stoica, I. (2023). *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*. arXiv preprint arXiv:2306.05685. https://doi.org/10.48550/arXiv.2306.05685
 22. Hevner, A. R., March, S. T., Park, J., & Ram, S. (2004). Design science in information systems research. *MIS Quarterly, 28*(1), 75-105. https://doi.org/10.2307/25148625
 23. Dean, J., & Barroso, L. A. (2013). The tail at scale. *Communications of the ACM, 56*(2), 74-80. https://doi.org/10.1145/2408776.2408794
+24. Wu, D., Wang, H., Yu, W., Zhang, Y., Chang, K.-W., & Yu, D. (2025). *LongMemEval: Benchmarking chat assistants on long-term interactive memory*. In *The Thirteenth International Conference on Learning Representations (ICLR 2025)*.
+25. Maharana, A., Lee, D.-H., Tulyakov, S., Bansal, M., Barbieri, F., & Fang, Y. (2024). Evaluating very long-term conversational memory of LLM agents. In *Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)*.
+26. Tan, H., Zhang, Z., Ma, C., Chen, X., Dai, Q., & Dong, Z. (2025). MemBench: Towards more comprehensive evaluation on the memory of LLM-based agents. In *Findings of the Association for Computational Linguistics: ACL 2025*.
+27. Kim, S., Suk, J., Longpre, S., Lin, B. Y., Shin, J., Welleck, S., ... & Seo, M. (2024). *Prometheus 2: An open source language model specialized in evaluating other language models*. arXiv preprint arXiv:2405.01535.
+28. Tan, S., Zhuang, S., Montgomery, K., Tang, W. Y., Cuadron, A., Wang, C., Popa, R. A., & Stoica, I. (2024). *JudgeBench: A benchmark for evaluating LLM-based judges*. arXiv preprint arXiv:2410.12784.
+29. Ossowski, T., Chen, J., Maqbool, D., Cai, Z., Bradshaw, T. J., & Hu, J. (2024). *COMMA: A communicative multimodal multi-agent benchmark*. arXiv preprint arXiv:2410.07553.
 ## 完成状态
-- [x] 已回填 23 条核心文献（含方法论、架构、AI 软件工程、玩家体验评估与长上下文/多模态 Agent 补充文献）
+- [x] 已回填 29 条核心文献（含方法论、架构、AI 软件工程、长程记忆 benchmark、Judge benchmark 与多模态 Agent 补充文献）
 - [x] 正文内编号引用与本章一一对应
 - [x] 格式统一
