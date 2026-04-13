@@ -110,6 +110,15 @@ export interface Message {
   };
 }
 
+export type TextExperimentGroup = 'baseline_a' | 'baseline_b' | 'baseline_c' | 'proposed';
+
+export interface RetrievalScoringConfig {
+  relevanceWeight: number;
+  recencyWeight: number;
+  roleFactorWeight: number;
+  roleWeights: Partial<Record<Message['role'], number>>;
+}
+
 export interface ApiSettings {
   provider: 'gemini' | 'deepseek';
   apiKey: string;
@@ -121,4 +130,6 @@ export interface ApiSettings {
   model: string;
   contextLimit: number; // Default 15
   ragLimit: number; // Default 5
+  experimentGroup: TextExperimentGroup;
+  retrievalScoring: RetrievalScoringConfig;
 }

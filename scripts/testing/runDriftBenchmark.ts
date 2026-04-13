@@ -100,7 +100,7 @@ function getEnabledGroups() {
   const requested = parseRequestedSet(process.env.TEST_DRIFT_GROUPS);
   return requested.size
     ? GROUPS.filter((group) => requested.has(group.key) || requested.has(group.label.toLowerCase()))
-    : GROUPS;
+    : GROUPS.filter((group) => group.key === "proposed");
 }
 
 function getSelectedSamples() {

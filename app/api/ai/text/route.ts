@@ -148,7 +148,7 @@ async function selectEmbeddingRelevantMessages(
 }
 
 async function buildMessagesByExperiment(body: TextRequest) {
-  const experimentGroup: ExperimentGroup = body.experimentGroup || "baseline_b";
+  const experimentGroup: ExperimentGroup = body.experimentGroup || "proposed";
   const safeContextLimit = Math.max(1, body.contextLimit || 1);
   const safeRagLimit = Math.max(0, body.ragLimit || 0);
   const totalMessages = body.messages.length;

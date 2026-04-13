@@ -80,6 +80,12 @@ graph TB
     Logger -->|File I/O| LogFS
 ```
 
+## 2.1 Online Deployment Topology
+- **Deployment Shape**: The frontend pages and Next.js Route Handlers are hosted as a single full-stack Web application.
+- **Hosting Platform**: Vercel
+- **Public Entry**: `https://whatif-video.vercel.app`
+- **Architecture Note**: The online deployment keeps the same monorepo and same-origin architecture described in this document, so the public instance follows the same request flow and API boundaries as the local and production builds.
+
 ## 3. Layers & Responsibilities
 
 ### 3.1 Presentation Layer (UI)
@@ -395,6 +401,12 @@ graph TB
     ImageRoute -->|API Call| Gemini
     Logger -->|文件 I/O| LogFS
 ```
+
+## 2.1 线上部署形态
+- **部署方式**：前端页面与 Next.js Route Handlers 统一承载在同一套全栈 Web 应用中。
+- **部署平台**：Vercel
+- **公网入口**：`https://whatif-video.vercel.app`
+- **架构说明**：当前线上实例延续本文描述的单仓、同域、前后端一体化架构，因此公网环境下仍遵循相同的请求链路与 API 边界。
 
 ## 3. 分层与职责
 

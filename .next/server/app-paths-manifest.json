@@ -1,3 +1,6 @@
 {
-  "/api/ai/text/route": "app/api/ai/text/route.js"
+  "/api/logs/interaction/route": "app/api/logs/interaction/route.js",
+  "/api/doubao/proxy/route": "app/api/doubao/proxy/route.js",
+  "/api/video/join/route": "app/api/video/join/route.js",
+  "/page": "app/page.js"
 }

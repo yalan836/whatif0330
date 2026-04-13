@@ -26,9 +26,12 @@ function buildSummary(
   const lines: string[] = [];
   const judgeProvider = process.env.TEST_JUDGE_PROVIDER || "qwen";
   const judgeModel = process.env.TEST_JUDGE_MODEL || "qwen-plus";
+  const ablationGroupNames = Array.from(new Set(ablationRows.map((row) => String(row.group || "")).filter(Boolean)));
   lines.push("# Testing Summary Notes");
   lines.push("");
-  lines.push("- 执行范围：P0+P1（并发1/2/4/8/16、A/B/C/Proposed每组30、回归8类每类10、问卷模板20份）。");
+  lines.push(
+    `- 执行范围：P0+P1（并发1/2/4/8/16、消融默认Proposed且可通过环境变量扩展为多组对比、回归8类每类10、问卷模板20份）。`
+  );
   lines.push("- 统计门槛：样本<20仅描述统计；样本>=20报告 Welch 独立样本 t 检验近似、p 值、95% CI 与效应量；样本不平衡优先效应量与区间。");
   lines.push(`- 独立 Judge：${judgeProvider}/${judgeModel}（DashScope OpenAI-compatible API）。`);
   lines.push("");
@@ -42,9 +45,9 @@ function buildSummary(
   lines.push("");
 
   lines.push("## 2) Ablation");
-  const groupNames = ["Baseline A", "Baseline B", "Baseline C", "Proposed"];
   const groupDurations: Record<string, number[]> = {};
-  for (const groupName of groupNames) {
+  lines.push(`- 实际实验组：${ablationGroupNames.length ? ablationGroupNames.join(", ") : "无"}`);
+  for (const groupName of ablationGroupNames) {
     const rows = ablationRows.filter((row) => row.group === groupName);
     const durations = rows.map((row) => Number(row.avg_duration_ms));
     const success = rows.map((row) => Number(row.success_rate));
@@ -67,20 +70,24 @@ function buildSummary(
     ["Proposed", "Baseline B"],
     ["Proposed", "Baseline C"],
   ];
-  lines.push("");
-  lines.push("### 推断统计");
-  for (const [left, right] of pairings) {
-    const a = groupDurations[left] || [];
-    const b = groupDurations[right] || [];
-    const nMin = Math.min(a.length, b.length);
-    const effect = effectSizeCohenD(a, b);
-    if (nMin >= 20) {
-      const t = welchTTestApprox(a, b);
-      lines.push(
-        `- ${left} vs ${right}：Welch t(${t.df === null ? "NA" : t.df.toFixed(2)})=${t.tValue === null ? "NA" : t.tValue.toFixed(3)}, ${formatPValue(t.pValue)}, 95%CI=${t.ci95 ? `[${t.ci95[0].toFixed(2)}, ${t.ci95[1].toFixed(2)}]` : "NA"}, d=${effect.toFixed(4)}`
-      );
-    } else {
-      lines.push(`- ${left} vs ${right}：样本不足20，仅报告效应量 d=${effect.toFixed(4)}。`);
+  const availableGroups = new Set(ablationGroupNames);
+  const availablePairings = pairings.filter(([left, right]) => availableGroups.has(left) && availableGroups.has(right));
+  if (availablePairings.length) {
+    lines.push("");
+    lines.push("### 推断统计");
+    for (const [left, right] of availablePairings) {
+      const a = groupDurations[left] || [];
+      const b = groupDurations[right] || [];
+      const nMin = Math.min(a.length, b.length);
+      const effect = effectSizeCohenD(a, b);
+      if (nMin >= 20) {
+        const t = welchTTestApprox(a, b);
+        lines.push(
+          `- ${left} vs ${right}：Welch t(${t.df === null ? "NA" : t.df.toFixed(2)})=${t.tValue === null ? "NA" : t.tValue.toFixed(3)}, ${formatPValue(t.pValue)}, 95%CI=${t.ci95 ? `[${t.ci95[0].toFixed(2)}, ${t.ci95[1].toFixed(2)}]` : "NA"}, d=${effect.toFixed(4)}`
+        );
+      } else {
+        lines.push(`- ${left} vs ${right}：样本不足20，仅报告效应量 d=${effect.toFixed(4)}。`);
+      }
     }
   }
   lines.push("");

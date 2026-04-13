@@ -48,19 +48,7 @@
 ### E.4 Safe Prompt Adaptation for Image Moderation
 图像生成阶段曾频繁出现 `400` 拒绝，且错误与敏感内容检测直接相关，导致图像链路稳定性下降。其根因在于剧情提示词中包含高风险词汇，触发了图像模型的内容安全过滤策略。对此，系统在提示词生成规则中加入敏感词替换与安全表达约束，统一使用低风险同义描述以避免命中过滤阈值。修复后，相关场景下图像生成成功率提升，敏感词导致的直接拒绝显著减少。这表明多模态实现不仅是能力接入问题，也涉及与模型供应方安全策略之间的工程适配。
 
-## F. Minimal Weight Sensitivity Analysis
-为避免将第 4 章中的线性权重完全建立在经验判断上，本文补充进行了一个最小规模的敏感性分析。该分析沿用正文中的 `40` 轮长轮协议，仅改变检索排序中的系数组合或角色先验，其余模型、提示模板、最近窗口与召回规模保持不变。每组配置取 `10` 个样本，结果工件保存于 `logs/testing_results/weight_sensitivity_results.csv` 与 `logs/testing_results/weight_sensitivity_summary.md`。
-
-| Setting | Coefficients / Role Prior | Coherence Mean | Persona Mean | Latency Mean |
-|---|---|---:|---:|---:|
-| Current | `0.60 / 0.25 / 0.15`; `assistant=0.55, user=0.70, system=0.25` | `4.70` | `5.00` | `4395.17 ms` |
-| Relevance-heavy | `0.80 / 0.10 / 0.10`; same role prior | `5.00` | `5.00` | `4010.20 ms` |
-| Balanced | `0.50 / 0.30 / 0.20`; same role prior | `5.00` | `4.90` | `4828.66 ms` |
-| Role-adjusted | `0.60 / 0.25 / 0.15`; `assistant=0.60, user=0.60, system=0.25` | `4.10` | `4.10` | `4365.71 ms` |
-
-这一补充实验不用于宣称当前权重已经达到全局最优，而是用于验证其并非随意设定。结果表明，邻近系数组合会带来小幅语义波动；但当用户与 assistant 的角色先验被简单拉平时，剧情连贯性与角色保持度明显下降。就当前原型而言，这说明“保留角色区分”的设计具有最小经验支撑，而默认配置可被视为一个可解释、可复现的工程工作点，而非纯粹凭感觉选择的任意数值。
-
-## G. Complete Type-Level Results for Four-Group Drift Tests
+## F. Complete Type-Level Results for Four-Group Drift Tests
 为避免正文 `7.1.3` 因分类表过大而影响阅读，按 `Fact / Rule / State / Causal` 拆分的完整四组漂移结果移至本附录保存。该表对应正文 Figure 7-5，用于保留类型级的完整 `accuracy / contradiction / ambiguous / non-contradiction` 数值。
 
 | group | type | n | accuracy | contradiction | ambiguous | non-contradiction |

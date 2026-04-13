@@ -114,8 +114,7 @@ export async function runConcurrencyCalibration(baseUrl: string) {
 
   const summaryPath = path.join(testingResultsDir, "concurrency_calibration_summary.md");
   const maxThroughputRow = [...rows]
-    .map((row) => ({ ...row, throughput_rps_num: Number(row.throughput_rps) }))
-    .sort((a, b) => Number(b.throughput_rps_num) - Number(a.throughput_rps_num))[0];
+    .sort((a, b) => Number(b.throughput_rps) - Number(a.throughput_rps))[0];
   const summary = [
     "# Concurrency Calibration Summary",
     "",

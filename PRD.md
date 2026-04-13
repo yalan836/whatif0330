@@ -5,6 +5,7 @@
 - **Product Name**: What-if (AI-Driven Interactive Narrative Game)
 - **Product Goal**: Provide a highly freeform adventure experience combining text, images, and video, supporting free text input from players with real-time narrative and visual feedback.
 - **Delivery Format**: Next.js full-stack Web Application (monorepo, frontend and backend deployed on the same origin).
+- **Deployment Status**: The current public instance is deployed on Vercel and available at `https://whatif-video.vercel.app`.
 
 ## 2. Target Audience
 | User Type | Primary Needs | Core Benefits |
@@ -71,6 +72,7 @@
 - **Flow Closed-Loop**: Users can complete the full process: "Config -> Start -> Interact -> Ending -> Review".
 - **API Stability**: Core API routes (`/api/ai/*`, `/api/doubao/*`, `/api/video/join`) are available.
 - **Log Integrity**: Frontend and backend logs contain unified fields and can be queried by `traceId/requestId`.
+- **Online Accessibility**: The public deployment on Vercel remains reachable at `https://whatif-video.vercel.app`, and the main interaction flow is accessible from the Web entry.
 - **Documentation Consistency**: README, ARCHITECTURE, and PRD are consistent regarding tech stack, directory structure, and flow descriptions.
 
 ## 7. Screenshot Requirements (For Documentation)
@@ -93,6 +95,7 @@
 - **产品名称**：What-if（AI 驱动互动叙事游戏）
 - **产品目标**：提供“文本 + 图像 + 视频”联动的高自由度冒险体验，支持玩家自由输入并实时获得剧情与视觉反馈。
 - **交付形态**：Next.js 前后端一体化 Web 应用（单仓库，前后端同域部署）。
+- **部署状态**：当前公网实例已部署在 Vercel，访问地址为 `https://whatif-video.vercel.app`。
 
 ## 2. 目标用户
 | 用户类型 | 主要诉求 | 核心收益 |
@@ -159,6 +162,7 @@
 - **流程闭环**：用户可完成“配置 -> 开局 -> 互动 -> 结局 -> 回顾”全流程。
 - **接口稳定性**：核心 API 路由（`/api/ai/*`, `/api/doubao/*`, `/api/video/join`）可用。
 - **日志完整性**：前后端日志含统一字段且可按 `traceId/requestId` 查询。
+- **线上可访问性**：Vercel 上的公网部署实例 `https://whatif-video.vercel.app` 可访问，且主交互流程可由 Web 入口进入。
 - **文档一致性**：README、ARCHITECTURE、PRD 对技术栈、目录、流程描述一致。
 
 ## 7. 本轮截图需求（用于文档）

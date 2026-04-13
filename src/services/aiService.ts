@@ -215,122 +215,73 @@ export async function generateVideo(
   }
 }
 
+function buildTextRequestBody(
+  settings: ApiSettings,
+  messages: Message[],
+  systemInstruction: string
+) {
+  const selectedModel = settings.model || (settings.provider === 'deepseek' ? 'deepseek-chat' : 'gemini-3-flash-preview');
+  const normalizedSystemInstruction =
+    settings.provider === 'deepseek' && !systemInstruction.toLowerCase().includes('json')
+      ? `${systemInstruction}\n\nPlease ensure your response is in valid JSON format.`
+      : systemInstruction;
+
+  return {
+    provider: settings.provider,
+    model: selectedModel,
+    apiKey: settings.apiKey?.trim(),
+    messages,
+    systemInstruction: normalizedSystemInstruction,
+    contextLimit: settings.contextLimit,
+    ragLimit: settings.ragLimit,
+    experimentGroup: settings.experimentGroup,
+    retrievalScoring: settings.retrievalScoring,
+  };
+}
+
 export async function callAI(
   settings: ApiSettings,
   messages: Message[],
   systemInstruction: string
 ): Promise<string> {
   const startTime = Date.now();
-  if (settings.provider === 'gemini') {
-    const lastUserMessage = messages.filter(m => m.role === 'user').pop();
+  const lastUserMessage = messages.filter(m => m.role === 'user').pop();
+  const selectedModel = settings.model || (settings.provider === 'deepseek' ? 'deepseek-chat' : 'gemini-3-flash-preview');
 
-    try {
-      console.log(`[System Log] Calling Gemini LLM model: ${settings.model || "gemini-3-flash-preview"}`);
-      const response = await fetch("/api/ai/text", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: settings.model || "gemini-3-flash-preview",
-          apiKey: settings.apiKey?.trim(),
-          messages,
-          systemInstruction,
-          contextLimit: settings.contextLimit,
-          ragLimit: settings.ragLimit
-        })
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || `HTTP ${response.status}`);
-      }
-      console.log("[System Log] Gemini LLM Call Success");
-      Logger.logInteraction({
-        userInput: lastUserMessage?.content || 'System Prompt',
-        actionType: 'callAI',
-        modelApi: settings.model || "gemini-3-flash-preview",
-        modelName: settings.model || "gemini-3-flash-preview",
-        isSuccess: true,
-        latencyMs: Date.now() - startTime
-      });
-      return data.text || "AI failed to respond.";
-    } catch (error) {
-      console.error("[System Log] Gemini Error:", error);
-      Logger.logInteraction({
-        userInput: lastUserMessage?.content || 'System Prompt',
-        actionType: 'callAI',
-        modelApi: settings.model || "gemini-3-flash-preview",
-        modelName: settings.model || "gemini-3-flash-preview",
-        isSuccess: false,
-        errorMessage: error instanceof Error ? error.message : String(error),
-        latencyMs: Date.now() - startTime
-      });
-      return `Error: ${error instanceof Error ? error.message : String(error)}`;
+  try {
+    console.log(`[System Log] Calling ${settings.provider} LLM model via /api/ai/text: ${selectedModel}`);
+    const response = await fetch("/api/ai/text", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildTextRequestBody(settings, messages, systemInstruction))
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || `HTTP ${response.status}`);
     }
-  } else if (settings.provider === 'deepseek') {
-    // DeepSeek API call (standard OpenAI-compatible format)
-    const recentMessages = messages.slice(-settings.contextLimit);
-    
-    // DeepSeek requires the word 'json' in the prompt when using response_format: { type: "json_object" }
-    const deepseekSystemInstruction = systemInstruction.toLowerCase().includes('json') 
-      ? systemInstruction 
-      : systemInstruction + "\n\nPlease ensure your response is in valid JSON format.";
-      
-    const apiMessages = [
-      { role: 'system', content: deepseekSystemInstruction },
-      ...recentMessages.map(m => ({ role: m.role, content: m.content }))
-    ];
-
-    try {
-      console.log(`[System Log] Calling DeepSeek LLM model: ${settings.model || "deepseek-chat"}`);
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 60000);
-      
-      const response = await fetch("https://api.deepseek.com/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${settings.apiKey}`
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: settings.model || "deepseek-chat",
-          messages: apiMessages,
-          temperature: 0.7,
-          stream: false,
-          response_format: { type: "json_object" }
-        })
-      });
-      clearTimeout(timeoutId);
-      const data = await response.json();
-      if (data.error) {
-        console.error("[System Log] DeepSeek API Error:", data.error);
-        throw new Error(data.error.message || "DeepSeek Error");
-      }
-      console.log("[System Log] DeepSeek LLM Call Success");
-      Logger.logInteraction({
-        userInput: messages.filter(m => m.role === 'user').pop()?.content || 'System Prompt',
-        actionType: 'callAI',
-        modelApi: settings.model || "deepseek-chat",
-        modelName: settings.model || "deepseek-chat",
-        isSuccess: true,
-        latencyMs: Date.now() - startTime
-      });
-      return data.choices[0].message.content;
-    } catch (error) {
-      console.error("[System Log] DeepSeek Error:", error);
-      Logger.logInteraction({
-        userInput: messages.filter(m => m.role === 'user').pop()?.content || 'System Prompt',
-        actionType: 'callAI',
-        modelApi: settings.model || "deepseek-chat",
-        modelName: settings.model || "deepseek-chat",
-        isSuccess: false,
-        errorMessage: error instanceof Error ? error.message : String(error),
-        latencyMs: Date.now() - startTime
-      });
-      return `Error: ${error instanceof Error ? error.message : String(error)}`;
-    }
+    console.log(`[System Log] ${settings.provider} LLM Call Success`);
+    Logger.logInteraction({
+      userInput: lastUserMessage?.content || 'System Prompt',
+      actionType: 'callAI',
+      modelApi: selectedModel,
+      modelName: selectedModel,
+      isSuccess: true,
+      latencyMs: Date.now() - startTime
+    });
+    return data.text || "AI failed to respond.";
+  } catch (error) {
+    console.error(`[System Log] ${settings.provider} Error:`, error);
+    Logger.logInteraction({
+      userInput: lastUserMessage?.content || 'System Prompt',
+      actionType: 'callAI',
+      modelApi: selectedModel,
+      modelName: selectedModel,
+      isSuccess: false,
+      errorMessage: error instanceof Error ? error.message : String(error),
+      latencyMs: Date.now() - startTime
+    });
+    return `Error: ${error instanceof Error ? error.message : String(error)}`;
   }
-  
-  return "Unsupported provider.";
 }
 
 export async function testConnection(settings: ApiSettings): Promise<{ success: boolean; message: string }> {

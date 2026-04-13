@@ -30,7 +30,7 @@ const ISSUES: RegressionIssue[] = [
       systemInstruction: "输出JSON",
       contextLimit: 1,
       ragLimit: 0,
-      experimentGroup: "baseline_b",
+      experimentGroup: "proposed",
     },
   },
   { issueId: "6.3.3", endpoint: "/api/video/join", method: "POST", body: { videoUrls: ["https://invalid.example/video.mp4"] } },

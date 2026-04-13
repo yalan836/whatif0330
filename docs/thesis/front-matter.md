@@ -59,7 +59,7 @@
 - Figure 4-1. System architecture linking frontend orchestration, backend route handlers, and external multimodal services.
 - Figure 4-2. Runtime interface mapped to narrative history, player input, and store-driven state panels.
 - Figure 4-3. Core interaction workflow with state-priority prompting, structured update validation, and graceful multimodal fallback.
-- Figure 4-4. Dynamic memory flow retrieval with token-overlap relevance, linear recency, and role-aware weighting.
+- Figure 4-4. Dynamic memory flow retrieval with recent-window preservation, vector-based historical recall, and fixed-budget context injection.
 - Figure 5-2. Configuration entry interface for text, image, and video model setup before runtime validation.
 - Figure 5-3. Review journey interface showing storyboard accumulation and stitched multimodal assets.
 - Figure 5-4. Single-turn interaction sequence from player action to state update and UI feedback.

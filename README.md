@@ -4,6 +4,11 @@
 A Next.js-based full-stack text adventure application.
 After the player inputs an action, the system generates the narrative, scene images, and video storyboards in real-time, automatically stitching them into a review video upon reaching an ending.
 
+## Online Access
+- **Public URL**: `https://whatif-video.vercel.app`
+- **Hosting Platform**: Vercel
+- **Status**: The system is deployed online and can be accessed through the public Web application entry.
+
 ## ✨ Core Capabilities
 - **Dynamic Narrative**: Uses Gemini / DeepSeek to generate plots, options, and state changes.
 - **Image Generation**: Uses Gemini / Doubao to generate scene images, with graceful degradation to the previous frame upon failure.
@@ -25,6 +30,10 @@ After the player inputs an action, the system generates the narrative, scene ima
 - **Logging Core**: `src/components/LoggingBootstrap.tsx` + `src/server/logger.ts`
 
 ## 🚀 Quick Start
+
+### Online Demo
+- Visit: `https://whatif-video.vercel.app`
+- Deployment Platform: Vercel
 
 ### Prerequisites
 - Node.js 18+
@@ -143,6 +152,11 @@ MIT
 基于 Next.js 的前后端一体化文字冒险应用。  
 玩家输入动作后，系统会实时生成剧情、场景图像与视频分镜，并在结局后自动拼接回顾视频。
 
+## 在线访问
+- **访问地址**：`https://whatif-video.vercel.app`
+- **部署平台**：Vercel
+- **当前状态**：系统已完成线上部署，可通过公网 Web 入口访问。
+
 ## ✨ 核心能力
 - 动态叙事：Gemini / DeepSeek 生成剧情、选项和状态变化。
 - 图像生成：Gemini / Doubao 生成场景图，失败时可降级沿用上一帧。
@@ -164,6 +178,10 @@ MIT
 - 日志核心：`src/components/LoggingBootstrap.tsx` + `src/server/logger.ts`
 
 ## 🚀 快速开始
+
+### 在线体验
+- 访问地址：`https://whatif-video.vercel.app`
+- 部署平台：Vercel
 
 ### 环境要求
 - Node.js 18+

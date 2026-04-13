@@ -224,7 +224,7 @@ export async function runAblation(baseUrl: string) {
   );
   const enabledGroups = requestedGroups.size
     ? GROUPS.filter((group) => requestedGroups.has(group.key) || requestedGroups.has(group.label.toLowerCase()))
-    : GROUPS;
+    : GROUPS.filter((group) => group.key === "proposed");
   const provider: TextCallPayload["provider"] = (process.env.TEST_PROVIDER || "deepseek").toLowerCase() === "gemini" ? "gemini" : "deepseek";
   const model = provider === "deepseek" ? (process.env.TEST_MODEL || "deepseek-chat") : (process.env.TEST_MODEL || "gemini-3-flash-preview");
   const apiKey = provider === "deepseek" ? (process.env.DEEPSEEK_API_KEY || "") : (process.env.GEMINI_API_KEY || "");
