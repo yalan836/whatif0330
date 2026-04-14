@@ -33,7 +33,7 @@
 | Context-window growth trend | 随轮次或跨轮间隔增长，观察 `duration_ms`、`input_tokens` 与 `output_tokens` 的变化，用于刻画上下文累积带来的成本边界 | 漂移评测明细与消融工件（`drift_benchmark_results_*.csv`、`ablation_results.csv`） | 作为趋势性指标报告，不外推为所有模型与所有长上下文设置都成立的强因果结论 |
 
 ### 6.3.2 Four-Group Drift Tests
-该测试承担 H2 的核心验证任务，用于比较不同上下文检索与裁剪机制在事实保持、规则遵循、状态一致性与跨轮因果延续上的差异。四个实验组在统一系统框架、统一最近窗口与统一 Top-5 历史召回预算下构造，其中 Baseline A 表示静态最近窗口截断，Baseline B 表示基于关键词命中的轻量相关检索，Baseline C 表示 embedding-based semantic retrieval，`Proposed` 则表示本文最终采用的启发式动态记忆流方案，即以 token overlap、线性 recency 与角色权重组合排序历史消息。四组之间唯一需要比较的变量是上下文检索与裁剪机制本身，其余提示结构、评测协议与样本集合保持一致。
+该测试承担 H2 的核心验证任务，用于比较不同上下文检索与裁剪机制在事实保持、规则遵循、状态一致性与跨轮因果延续上的差异。四个实验组在统一系统框架、统一最近窗口与统一 Top-5 历史召回预算下构造，其中 Baseline A 表示静态最近窗口截断，Baseline B 表示基于关键词命中的轻量相关检索，Baseline C 表示以 token overlap、线性 recency 与角色权重组合排序历史消息的启发式动态记忆流，`Proposed` 则表示 embedding-based semantic retrieval。四组之间唯一需要比较的变量是上下文检索与裁剪机制本身，其余提示结构、评测协议与样本集合保持一致。
 
 该评测并未采用 teacher forcing，即不会在每一轮后强制把统一的“标准 assistant 响应”回填给四个实验组来切断分岔。相反，它采用的是共享用户脚本下的自适应闭环协议：每条 benchmark 样本先提供同一条 seed turn 作为共同起点，随后对四个实验组喂入完全相同的后续 user prompts 与同一条最终追问；但每组在中间轮必须依据自身历史生成 assistant 响应，并把该响应继续写回本组 history，进入下一轮。因此，不同策略会自然形成不同轨迹，这一点正是互动叙事闭环评测希望保留的现实特征。
 
@@ -58,5 +58,4 @@
 覆盖关系如 Figure 6-1 所示。
 
 ![Figure 6-1. Evaluation evidence pipeline for the four-group drift benchmark, unified event logging, and auxiliary judge-based semantic arbitration.](../images/Figure%206-1.png)
-
 

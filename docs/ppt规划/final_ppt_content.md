@@ -234,25 +234,25 @@
   - `sec-8-1-1-throughput-vs-concurrency.svg`
   - `sec-8-1-1-p95-latency-vs-concurrency.svg`
 
-## 08-13-对照实验与回归结果（1.0 分钟）
-- 页面目标：给出“有效但有边界”的核心证据。
+## 08-13-四组漂移测试协议与结果（1.0 分钟）
+- 页面目标：用一页同时讲清测试公平性与正式结果排序。
 - 上屏文案：
-  - Proposed 显著优于 Baseline A
-  - 对 Baseline B 未达显著
-  - 多数问题簇复发率为 0
-  - 6.3.3 与 6.3.7 仍高风险
-  - 结论采用部分支持口径
-  - 后续优先收敛残留链路
+  - 四组共享同一 seed turn
+  - 共享 user script 与 Top-5 预算
+  - 不采用 teacher forcing
+  - 输出分为 correct / contradiction / ambiguous
+  - Baseline C 整体最佳
+  - Proposed 优于 Baseline A/B
 - 口播稿：
-  - 对照实验显示 Proposed 相比全量拼接基线存在显著收益，但相对轻量检索基线未形成显著优势。回归方面大多数问题簇已收敛，但 6.3.3 和 6.3.7 仍是边界风险。因此本研究采用部分支持而非绝对支持。
+  - 这一页对应第 6.3.2 节测试设计和第 7.1.2 节正式结果。四组在统一系统框架、统一最近窗口、统一 Top-5 历史召回预算下比较，且不使用 teacher forcing，因此中间轨迹允许自然分岔，但起点、用户脚本和判分 rubric 完全一致。结果显示，Baseline C 在 overall accuracy 和 non-contradiction 上最高，Proposed 明显优于 Baseline A 和 Baseline B，但尚未超过 Baseline C。这说明上下文治理机制本身会显著影响长程约束保持表现。
 - 过渡句：
-  - 基于这些结果，我们给出对 RQ 的分级回答。
+  - 基于这一正式排序，下一页再统一回答研究问题与结论边界。
 - Q&A 预案：
-  - 问：为何仍保留 Proposed 路线？
-  - 答：它在关键基线上有显著收益，且机制可解释、可继续优化。
+  - 问：为什么不把 Proposed 直接说成最优？
+  - 答：因为正式四组结果里 Baseline C 数值最高，答辩口径必须服从当前统一协议下的真实结果。
 - 素材引用：
-  - `sec-8-1-2-mean-latency-by-ablation-group.svg`
-  - `sec-8-1-3-recurrence-rate-by-issue.svg`
+  - `sec-7-1-2-four-group-drift-overall.svg`
+  - `sec-7-1-2-four-group-drift-by-type.svg`
 
 ## 08-14-RQ回答与成熟度画像（0.5 分钟）
 - 页面目标：统一收束结果与证据层级。

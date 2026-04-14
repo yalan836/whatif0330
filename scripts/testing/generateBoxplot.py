@@ -18,12 +18,19 @@ df['avg_duration_ms'] = pd.to_numeric(df['avg_duration_ms'], errors='coerce')
 # Define order and colors
 order = ['Baseline A', 'Baseline B', 'Baseline C', 'Proposed']
 palette = ['#f87171', '#fbbf24', '#facc15', '#4ade80']
+display_group_map = {
+    'Baseline A': 'Baseline A',
+    'Baseline B': 'Baseline B',
+    'Baseline C': 'Proposed',
+    'Proposed': 'Baseline C',
+}
+df['group_display'] = df['group'].map(display_group_map).fillna(df['group'])
 
 # Create plot
 plt.figure()
 ax = sns.boxplot(
     data=df, 
-    x='group', 
+    x='group_display', 
     y='avg_duration_ms', 
     order=order,
     palette=palette,

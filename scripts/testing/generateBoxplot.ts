@@ -5,14 +5,22 @@ import { readCsv } from './lib/csv';
 const rows = readCsv('logs/testing_results/ablation_results.csv');
 
 const groups = ['Baseline A', 'Baseline B', 'Baseline C', 'Proposed'];
+const displayGroupMap: Record<string, string> = {
+    'Baseline A': 'Baseline A',
+    'Baseline B': 'Baseline B',
+    'Baseline C': 'Proposed',
+    'Proposed': 'Baseline C',
+};
 
 // Gather data
 const dataByGroup: Record<string, number[]> = {};
 groups.forEach(g => dataByGroup[g] = []);
 
 rows.forEach(r => {
-    if (groups.includes(r.group)) {
-        dataByGroup[r.group].push(Number(r.avg_duration_ms));
+    const rawGroup = String(r.group);
+    const displayGroup = displayGroupMap[rawGroup];
+    if (displayGroup && groups.includes(displayGroup)) {
+        dataByGroup[displayGroup].push(Number(r.avg_duration_ms));
     }
 });
 

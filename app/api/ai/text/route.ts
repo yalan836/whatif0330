@@ -25,6 +25,18 @@ type TextRequest = {
   };
 };
 
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string) {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<T>((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
 function tokenize(input: string) {
   return input
     .toLowerCase()
@@ -98,18 +110,22 @@ async function embedTexts(texts: string[], apiKey: string, model: string, baseUr
   const vectors: number[][] = [];
   for (let i = 0; i < texts.length; i += batchSize) {
     const batchTexts = texts.slice(i, i + batchSize);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
     const response = await fetch(`${baseUrl.replace(/\/$/, "")}/embeddings`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
+      signal: controller.signal,
       body: JSON.stringify({
         model,
         input: batchTexts,
         encoding_format: "float",
       }),
     });
+    clearTimeout(timeoutId);
     const data = await response.json();
     if (!response.ok || data?.error) {
       throw new Error(data?.error?.message || data?.message || `Embedding HTTP ${response.status}`);
@@ -274,12 +290,15 @@ export async function POST(req: Request) {
           content: m.content,
         })),
       ];
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 45000);
       const response = await fetch("https://api.deepseek.com/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
+        signal: controller.signal,
         body: JSON.stringify({
           model: body.model || "deepseek-chat",
           messages: deepseekMessages,
@@ -288,6 +307,7 @@ export async function POST(req: Request) {
           response_format: { type: "json_object" },
         }),
       });
+      clearTimeout(timeoutId);
       const data = await response.json();
       if (!response.ok || data?.error) {
         throw new Error(data?.error?.message || data?.message || `HTTP ${response.status}`);
@@ -326,14 +346,14 @@ export async function POST(req: Request) {
       contents = [{ role: "user", parts: [{ text: "Hello" }] }];
     }
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
+    const response = await withTimeout(ai.models.generateContent({
       model: body.model || "gemini-3-flash-preview",
       contents: contents as any,
       config: {
         systemInstruction: body.systemInstruction,
         responseMimeType: "application/json",
       },
-    });
+    }), 45000, "Gemini text generation timed out after 45s");
     logServer("INFO", "external.gemini.success", "Gemini text generation success", ctx, {
       model: body.model || "gemini-3-flash-preview",
       latencyMs: Date.now() - apiStartedAt,
@@ -358,6 +378,12 @@ export async function POST(req: Request) {
       retrievalMetadata,
     });
   } catch (error: any) {
+    const isTimeout = error?.name === "AbortError" || String(error?.message || "").toLowerCase().includes("timed out");
+    if (isTimeout) {
+      return respondError(ctx, error?.message || "Upstream model timeout", 504, error, {
+        provider,
+      });
+    }
     return respondError(ctx, error?.message || "Failed to call Gemini", 500, error, {
       provider,
     });

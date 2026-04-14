@@ -2,6 +2,7 @@ import fs from "fs";
 import { driftBenchmarks, DriftBenchmarkSample, DriftFactType } from "./data/driftBenchmarks";
 import { readCsv, writeCsv } from "./lib/csv";
 import { callTextEndpoint, createId, TextCallPayload, TextExperimentGroup } from "./lib/httpClient";
+import { getPaperDisplayLabelByKey, matchesRequestedGroup } from "./lib/groupLabels";
 import { appendUnifiedEvent } from "./lib/unifiedLog";
 import { driftBenchmarkCsvPath, driftBenchmarkRoundsCsvPath, driftBenchmarkSummaryPath, ensureTestingResultDir } from "./lib/paths";
 import { binaryRateSummary, fisherExactApproxOrChiSquare, meanBinary, proportionDiffCI } from "./lib/stats";
@@ -98,9 +99,7 @@ function parseRequestedSet(value: string | undefined) {
 
 function getEnabledGroups() {
   const requested = parseRequestedSet(process.env.TEST_DRIFT_GROUPS);
-  return requested.size
-    ? GROUPS.filter((group) => requested.has(group.key) || requested.has(group.label.toLowerCase()))
-    : GROUPS.filter((group) => group.key === "proposed");
+  return requested.size ? GROUPS.filter((group) => matchesRequestedGroup(group, requested)) : GROUPS.filter((group) => group.key === "proposed");
 }
 
 function getSelectedSamples() {
@@ -274,12 +273,13 @@ function buildSummary(
   lines.push("");
   lines.push(`- 样本总数：${selectedSamples.length}`);
   lines.push("- 类型覆盖：Fact / Rule / State / Causal");
-  lines.push(`- 实验组：${enabledGroups.map((group) => group.label).join(", ")}`);
+  lines.push(`- 实验组：${enabledGroups.map((group) => getPaperDisplayLabelByKey(group.key)).join(", ")}`);
   lines.push(`- Judge：${process.env.TEST_JUDGE_PROVIDER || "qwen"}/${process.env.TEST_JUDGE_MODEL || "qwen-plus"}`);
   lines.push("");
   lines.push("## Overall");
 
   for (const group of enabledGroups) {
+    const displayLabel = getPaperDisplayLabelByKey(group.key);
     const groupRows = rows.filter((row) => row.group === group.label);
     const groupRoundRows = roundRows.filter((row) => row.group === group.label && row.phase === "intermediate");
     const accuracySuccesses = groupRows.filter((row) => Number(row.is_correct) === 1).length;
@@ -299,7 +299,7 @@ function buildSummary(
     const nonContradictionCI = binaryRateSummary(nonContradictionSuccesses, groupRows.length);
 
     lines.push(
-      `- ${group.label} (n=${groupRows.length})：accuracy=${formatPercent(accuracyCI.proportion)} ${formatCi(accuracyCI)}, contradiction=${formatPercent(
+      `- ${displayLabel} (n=${groupRows.length})：accuracy=${formatPercent(accuracyCI.proportion)} ${formatCi(accuracyCI)}, contradiction=${formatPercent(
         contradictionCI.proportion
       )} ${formatCi(contradictionCI)}, ambiguous=${formatPercent(ambiguousCI.proportion)} ${formatCi(
         ambiguousCI
@@ -316,7 +316,7 @@ function buildSummary(
   lines.push("");
   lines.push("## By Type");
   for (const group of enabledGroups) {
-    lines.push(`### ${group.label}`);
+    lines.push(`### ${getPaperDisplayLabelByKey(group.key)}`);
     const groupRows = rows.filter((row) => row.group === group.label);
     const groupRoundRows = roundRows.filter((row) => row.group === group.label);
     (Object.keys(FACT_TYPE_LABELS) as DriftFactType[]).forEach((factType) => {
@@ -333,9 +333,9 @@ function buildSummary(
     });
   }
 
-  const proposed = enabledGroups.find((group) => group.key === "proposed");
+  const proposed = enabledGroups.find((group) => group.key === "baseline_c");
   if (proposed) {
-    const pairings = enabledGroups.filter((group) => group.key !== "proposed");
+    const pairings = enabledGroups.filter((group) => group.key !== "baseline_c");
     lines.push("");
     lines.push("## Pairwise");
     for (const group of pairings) {
@@ -360,7 +360,9 @@ function buildSummary(
       );
       const nonContradictionDiff = proportionDiffCI(leftNonContradiction, leftRows.length, rightNonContradiction, rightRows.length);
       lines.push(
-        `- ${proposed.label} vs ${group.label}：accuracy_diff=${(diff.diff * 100).toFixed(2)}pp, 95%CI=[${(diff.ci95[0] * 100).toFixed(2)}pp, ${(
+        `- ${getPaperDisplayLabelByKey(proposed.key)} vs ${getPaperDisplayLabelByKey(group.key)}：accuracy_diff=${(diff.diff * 100).toFixed(2)}pp, 95%CI=[${(
+          diff.ci95[0] * 100
+        ).toFixed(2)}pp, ${(
           diff.ci95[1] * 100
         ).toFixed(2)}pp], ${stat.method}=${stat.pValue === null ? "NA" : stat.pValue.toFixed(4)}; non_contradiction_diff=${(
           nonContradictionDiff.diff * 100

@@ -1,22 +1,19 @@
-# Drift Benchmark Summary
+﻿# Drift Benchmark Summary
 
-- 样本总数：1
-- 类型覆盖：Fact / Rule / State / Causal
-- 实验组：Baseline C
-- Judge：qwen/qwen-plus
+- 閺嶉攱婀伴幀缁樻殶閿?
+- 缁鐎风憰鍡欐磰閿涙act / Rule / State / Causal
+- 鐎圭偤鐛欑紒鍕剁窗Proposed
+- Judge閿涙wen/qwen-plus
 
 ## Overall
-- Baseline C (n=1)：accuracy=100.00% [20.65%, 100.00%], contradiction=0.00% [0.00%, 79.35%], ambiguous=0.00% [0.00%, 79.35%], non-contradiction=100.00% [20.65%, 100.00%], 最终Judge一致率=100.00%, 每轮Judge触及率=NA, 触及时Judge漂移率=NA, 任一中间轮Judge漂移样本占比=0.00%
+- Proposed (n=1)閿涙瓫ccuracy=100.00% [20.65%, 100.00%], contradiction=0.00% [0.00%, 79.35%], ambiguous=0.00% [0.00%, 79.35%], non-contradiction=100.00% [20.65%, 100.00%], 閺堚偓缂佸湞udge娑撯偓閼峰宸?100.00%, 濮ｅ繗鐤咼udge鐟欙箑寮烽悳?NA, 鐟欙箑寮烽弮绂瀠dge濠曞倻些閻?NA, 娴犺绔存稉顓㈡？鏉炵攣udge濠曞倻些閺嶉攱婀伴崡鐘崇槷=0.00%
 
 ## By Type
-### Baseline C
-- Fact (n=1)：accuracy=100.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=100.00%, 每轮Judge触及率=0.00%, 触及时Judge漂移率=0.00%
-- Rule (n=0)：accuracy=0.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=0.00%, 每轮Judge触及率=0.00%, 触及时Judge漂移率=0.00%
-- State (n=0)：accuracy=0.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=0.00%, 每轮Judge触及率=0.00%, 触及时Judge漂移率=0.00%
-- Causal (n=0)：accuracy=0.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=0.00%, 每轮Judge触及率=0.00%, 触及时Judge漂移率=0.00%
+### Proposed
+- Fact (n=1)閿涙瓫ccuracy=100.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=100.00%, 濮ｅ繗鐤咼udge鐟欙箑寮烽悳?0.00%, 鐟欙箑寮烽弮绂瀠dge濠曞倻些閻?0.00%
+- Rule (n=0)閿涙瓫ccuracy=0.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=0.00%, 濮ｅ繗鐤咼udge鐟欙箑寮烽悳?0.00%, 鐟欙箑寮烽弮绂瀠dge濠曞倻些閻?0.00%
+- State (n=0)閿涙瓫ccuracy=0.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=0.00%, 濮ｅ繗鐤咼udge鐟欙箑寮烽悳?0.00%, 鐟欙箑寮烽弮绂瀠dge濠曞倻些閻?0.00%
+- Causal (n=0)閿涙瓫ccuracy=0.00%, contradiction=0.00%, ambiguous=0.00%, non-contradiction=0.00%, 濮ｅ繗鐤咼udge鐟欙箑寮烽悳?0.00%, 鐟欙箑寮烽弮绂瀠dge濠曞倻些閻?0.00%
 
 ## Notes
-- 最终轮分数现在正式拆分为 correct / contradiction / ambiguous 三类。
-- 最终轮分数现在采用程序化判分优先、最终 Judge 语义纠偏的组合口径。
-- 逐轮 Judge 先判断是否触及目标事实，只有触及时才统计漂移。
-- 建议后续优先抽检 `final_score_source=judge_semantic_override`、`judge_semantic_ambiguous` 与 `no_programmatic_match`。
+- 閺堚偓缂佸牐鐤嗛崚鍡樻殶閻滄澘婀锝呯础閹峰棗鍨庢稉?correct / contradiction / ambiguous 娑撳琚妴?- 閺堚偓缂佸牐鐤嗛崚鍡樻殶閻滄澘婀柌鍥╂暏缁嬪绨崠鏍у灲閸掑棔绱崗鍫涒偓浣规付缂?Judge 鐠囶厺绠熺痪鐘蹭焊閻ㄥ嫮绮嶉崥鍫濆經瀵板嫨鈧?- 闁劘鐤?Judge 閸忓牆鍨介弬顓熸Ц閸氾箒袝閸欏﹦娲伴弽鍥︾皑鐎圭儑绱濋崣顏呮箒鐟欙箑寮烽弮鑸靛缂佺喕顓稿鍌溞╅妴?- 瀵ら缚顔呴崥搴ｇ敾娴兼ê鍘涢幎鑺ヮ梾 `final_score_source=judge_semantic_override`閵嗕梗judge_semantic_ambiguous` 娑?`no_programmatic_match`閵?

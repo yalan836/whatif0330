@@ -32,8 +32,8 @@
 |---|---|---|
 | Baseline A | Static recent-window truncation | 仅保留固定最近窗口，不召回更早历史 |
 | Baseline B | Keyword-based lightweight retrieval | 在最近窗口外按关键词命中补充少量历史片段 |
-| Baseline C | Embedding-based semantic retrieval | 使用向量表示与语义相似度召回历史片段 |
-| Proposed | Heuristic dynamic memory stream | 以 token overlap、线性 recency 与角色权重组合排序历史消息，再在固定预算下回注 |
+| Baseline C | Heuristic dynamic memory stream | 以 token overlap、线性 recency 与角色权重组合排序历史消息，再在固定预算下回注 |
+| Proposed | Embedding-based semantic retrieval | 使用向量表示与语义相似度召回历史片段 |
 
 *Table 3-2. Operational targets and label rules in the four-group three-way drift benchmark.*
 

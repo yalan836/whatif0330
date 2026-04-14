@@ -248,24 +248,24 @@
   - 绿色强调100%
   - 可与下一页合并
 
-### 08-13-对照实验与回归结果
-- 幻灯片标题：对照实验与回归结果
+### 08-13-四组漂移测试协议与结果
+- 幻灯片标题：四组漂移测试协议与结果
 - 核心要点：
-  - 优于全量拼接
-  - 不稳优于轻检索
-  - 大多数问题不复发
-  - 残留风险可定位
+  - 四组共享统一预算
+  - 不采用 teacher forcing
+  - Baseline C 整体最佳
+  - Proposed 优于 A/B
 - 预计讲解时长：1.0 分钟
 - 需插入的图片清单：
-  - `sec-8-1-2-mean-latency-by-ablation-group.svg`：第8章第8.1.2节第Z页（待最终PDF页码）- Mean Latency by Ablation Group 柱状图截图
-  - `sec-8-1-3-recurrence-rate-by-issue.svg`：第8章第8.1.3节第Z页（待最终PDF页码）- Recurrence Rate by Issue 柱状图截图
+  - `sec-7-1-2-four-group-drift-overall.svg`：第7章第7.1.2节第Z页（待最终PDF页码）- Four-group drift benchmark overall results 图
+  - `sec-7-1-2-four-group-drift-by-type.svg`：第7章第7.1.2节第Z页（待最终PDF页码）- Four-group drift benchmark results by fact type 图
 - 图片在论文中的角色说明：
-  - `sec-8-1-2-mean-latency-by-ablation-group.svg`：对照实验时延图；原始编号/题注：8.1.2 Mermaid 图 title=Mean Latency by Ablation Group.
-  - `sec-8-1-3-recurrence-rate-by-issue.svg`：问题簇复发率图；原始编号/题注：8.1.3 Mermaid 图 title=Recurrence Rate by Issue.
+  - `sec-7-1-2-four-group-drift-overall.svg`：四组总体结果图；对应 Table 7-3，突出 correct / contradiction / ambiguous 与 non-contradiction。
+  - `sec-7-1-2-four-group-drift-by-type.svg`：按 Fact / Rule / State / Causal 拆分的准确率热力图；对应 Table 7-4。
 - 设计备注：
-  - 左对照右回归
-  - 用红框突出6.3.3/6.3.7
-  - 讲解需保守表述
+  - 左协议右结果，右侧上下双图
+  - 左侧只保留协议与组定义
+  - 明确写出 Baseline C 最优
   - 必讲页
 
 ### 08-14-RQ回答与成熟度画像
@@ -602,19 +602,19 @@
 - 口播稿摘要：
   - 强调“稳定成立”是文本主链路层面结论，不外推为全模态全路径稳定。
 - 过渡句锚点：
-  - 仅看并发不够，还需看策略对照与回归残留风险。
+  - 仅看并发不够，还需看四组漂移测试的正式排序结果。
 
-### 08-13-对照实验与回归结果
+### 08-13-四组漂移测试协议与结果
 - 页内文案（均衡型）：
-  - Proposed 显著优于 Baseline A
-  - 对 Baseline B 未达显著
-  - 多数问题簇复发率为零
-  - 6.3.3 与 6.3.7 仍是风险点
-  - 结论保持保守边界
+  - 共享 seed turn 与 user script
+  - 统一 Top-5 历史召回预算
+  - 不采用 teacher forcing
+  - Baseline C overall 最佳
+  - Proposed 优于 Baseline A/B
 - 口播稿摘要：
-  - 直接给出“部分支持”依据，明确哪些结果能说、哪些结果不能说。
+  - 先说明测试如何保证公平，再用总体结果图和按类型热力图给出正式排序，强调 Baseline C 最强、Proposed 次之。
 - 过渡句锚点：
-  - 因此我们对 RQ 的回答采用分级结论而非绝对结论。
+  - 基于这一正式结果，再统一回答研究问题与结论边界。
 
 ### 08-14-RQ回答与成熟度画像
 - 页内文案（均衡型）：
@@ -737,8 +737,8 @@
 | 15 | fig-7-3-logging-evidence-sample.png | 第7章第7.2节第Z页（待最终PDF页码）- Figure 7-3 Structured logging sample | Figure 7-3. Structured logging sample with traceable fields used for testing evidence collection and audit. | 日志样例截图 | 06-10, 11-20 | fig-7-3-logging-evidence-sample.png | 已复制 |
 | 16 | sec-8-1-1-throughput-vs-concurrency.svg | 第8章第8.1.1节第Z页（待最终PDF页码）- Throughput vs Concurrency 柱状图截图 | 8.1.1 Mermaid 图 title=Throughput vs Concurrency. | 并发吞吐图 | 08-12 | sec-8-1-1-throughput-vs-concurrency.svg | 占位待导出 |
 | 17 | sec-8-1-1-p95-latency-vs-concurrency.svg | 第8章第8.1.1节第Z页（待最终PDF页码）- P95 Latency vs Concurrency 柱状图截图 | 8.1.1 Mermaid 图 title=P95 Latency vs Concurrency. | 并发时延图 | 08-12 | sec-8-1-1-p95-latency-vs-concurrency.svg | 占位待导出 |
-| 18 | sec-8-1-2-mean-latency-by-ablation-group.svg | 第8章第8.1.2节第Z页（待最终PDF页码）- Mean Latency by Ablation Group 柱状图截图 | 8.1.2 Mermaid 图 title=Mean Latency by Ablation Group. | 对照实验图 | 08-13 | sec-8-1-2-mean-latency-by-ablation-group.svg | 占位待导出 |
-| 19 | sec-8-1-3-recurrence-rate-by-issue.svg | 第8章第8.1.3节第Z页（待最终PDF页码）- Recurrence Rate by Issue 柱状图截图 | 8.1.3 Mermaid 图 title=Recurrence Rate by Issue. | 回归复发率图 | 08-13 | sec-8-1-3-recurrence-rate-by-issue.svg | 占位待导出 |
+| 18 | sec-7-1-2-four-group-drift-overall.svg | 第7章第7.1.2节第Z页（待最终PDF页码）- Four-group drift benchmark overall results 图 | Table 7-3. Four-group drift benchmark overall results. | 四组总体结果图 | 08-13 | sec-7-1-2-four-group-drift-overall.svg | 已生成 |
+| 19 | sec-7-1-2-four-group-drift-by-type.svg | 第7章第7.1.2节第Z页（待最终PDF页码）- Four-group drift benchmark results by fact type 图 | Table 7-4. Four-group drift benchmark results by fact type. | 按类型拆分热力图 | 08-13 | sec-7-1-2-four-group-drift-by-type.svg | 已生成 |
 | 20 | sec-8-1-4-success-rate-funnel.svg | 第8章第8.1.4节第Z页（待最终PDF页码）- Success Rate Across Evidence Layers 柱状图截图 | 8.1.4 Mermaid 图 title=Success Rate Across Evidence Layers. | 成熟度漏斗图 | 08-14, 10-16 | sec-8-1-4-success-rate-funnel.svg | 占位待导出 |
 
 ## 5. 最终制作建议

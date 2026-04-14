@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { readCsv, writeCsv } from "./lib/csv";
 import { callTextEndpoint, createId, TextCallPayload, TextExperimentGroup } from "./lib/httpClient";
+import { getPaperDisplayLabelByKey, matchesRequestedGroup } from "./lib/groupLabels";
 import { appendUnifiedEvent } from "./lib/unifiedLog";
 import { ablationCsvPath, ensureTestingResultDir } from "./lib/paths";
 import { mean, percentile } from "./lib/stats";
@@ -223,7 +224,7 @@ export async function runAblation(baseUrl: string) {
       .filter(Boolean)
   );
   const enabledGroups = requestedGroups.size
-    ? GROUPS.filter((group) => requestedGroups.has(group.key) || requestedGroups.has(group.label.toLowerCase()))
+    ? GROUPS.filter((group) => matchesRequestedGroup(group, requestedGroups))
     : GROUPS.filter((group) => group.key === "proposed");
   const provider: TextCallPayload["provider"] = (process.env.TEST_PROVIDER || "deepseek").toLowerCase() === "gemini" ? "gemini" : "deepseek";
   const model = provider === "deepseek" ? (process.env.TEST_MODEL || "deepseek-chat") : (process.env.TEST_MODEL || "gemini-3-flash-preview");
@@ -253,7 +254,7 @@ export async function runAblation(baseUrl: string) {
       const text = String(result.json?.text || "");
       const driftFlag = detectDrift(text) ? 1 : 0;
       const successRate = result.ok ? 1 : 0;
-      const { judgeResult, judgeText, scores } = await runJudge(messages, text, group.label);
+      const { judgeResult, judgeText, scores } = await runJudge(messages, text, getPaperDisplayLabelByKey(group.key));
       rows.push({
         run_id: createId(`ab_${group.key}`),
         group: group.label,

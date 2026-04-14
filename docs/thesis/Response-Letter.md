@@ -10,7 +10,7 @@
 ### 核心问题2：实验设计中 Baseline B 的逻辑漏洞
 感谢审稿人指出原始 RQ2 设计中过于依赖 Baseline B，导致原有结论缺少足够强的 contemporary reference point。根据该意见，本轮修订保留四组对照，并将全文统一到新的四组三分类漂移评测主线上，据此重写了论文中对组间关系的解释。
 
-在实现上，本轮修订保留了 `Baseline C` 的加入，并在统一最近窗口与固定历史召回上限（当前设为 Top-5）下补齐四组三分类漂移评测。新的主结果显示：如果把评测目标严格限定为事实、规则、状态与因果约束保持，则通用向量检索方案表现最好，而当前轻量启发式重要性排序方案虽优于更弱基线，但仍未稳定覆盖关键结构化约束。基于这一变化，修订稿不再沿用任何旧实验口径，而是统一写为：在当前正式测试协议下，不同上下文治理路径之间存在清晰层级差异，其中 Proposed 为最优方案。进一步的讨论章修订也将这一发现上升为更正式的理论反馈，即叙事型 AI 的记忆治理研究需要从单一线性重要性建模，转向面向结构化约束证据的更高阶建模。
+在实现上，本轮修订保留了四组对照，并在统一最近窗口与固定历史召回上限（当前设为 Top-5）下补齐四组三分类漂移评测。新的主结果显示：如果把评测目标严格限定为事实、规则、状态与因果约束保持，则通用向量检索方案表现最好，而当前轻量启发式重要性排序方案虽优于更弱基线，但仍未稳定覆盖关键结构化约束。基于这一变化，修订稿不再沿用任何旧实验口径，而是统一写为：在当前正式测试协议下，不同上下文治理路径之间存在清晰层级差异，其中 `Proposed` 对应通用向量检索方案，`Baseline C` 对应当前启发式动态记忆流。进一步的讨论章修订也将这一发现上升为更正式的理论反馈，即叙事型 AI 的记忆治理研究需要从单一线性重要性建模，转向面向结构化约束证据的更高阶建模。
 
 与此同时，我们也根据审稿意见收紧了所有组间比较的论述：修订稿不再把任意两组之间的单次领先解释为“稳定全面优势”，而是统一要求所有结论只建立在当前正式测试协议之上。相关修改已体现在 `03-research-methodology.md`、`06-testing.md`、`07-results-evaluation.md`、`08-discussion-reflection.md` 与 `09-conclusion.md`。
 
@@ -34,7 +34,7 @@ In response, we have promoted the key insight previously buried in the reflectio
 ### Comment 2: Experimental Design and the Problematic Baseline B
 Thank you for identifying the methodological weakness in the original RQ2 design. We agree that comparing the proposed method only against Baseline B made the original interpretation too vulnerable, because Baseline B alone could not serve as a sufficiently strong contemporary reference point.
 
-Following your recommended path, we retained the added `Baseline C`, kept the unified recent-window and fixed recall budget (currently Top-5), and reorganized the manuscript around a formal four-group three-way drift benchmark as the primary result. The revised evidence now shows a clear picture: when the target is preserving facts, rules, states, and causal constraints, the generic vector-retrieval setting performs best, while the heuristic importance-ranking setting remains better than weaker baselines but still falls short of the best formal result. Accordingly, the revised manuscript no longer relies on any previous auxiliary experiment, and instead grounds its interpretation directly in the current formal benchmark.
+Following your recommended path, we retained the four-group comparison, kept the unified recent-window and fixed recall budget (currently Top-5), and reorganized the manuscript around a formal four-group three-way drift benchmark as the primary result. The revised evidence now shows a clear picture: when the target is preserving facts, rules, states, and causal constraints, the generic vector-retrieval setting performs best, while the heuristic importance-ranking setting remains better than weaker baselines but still falls short of the best formal result. Accordingly, the revised manuscript no longer relies on any previous auxiliary experiment, and instead grounds its interpretation directly in the current formal benchmark. In the revised paper terminology, `Proposed` now denotes the generic vector-retrieval setting, whereas `Baseline C` denotes the heuristic dynamic-memory ranking path.
 
 At the same time, we also tightened the interpretation of all pairwise comparisons. The revised manuscript no longer treats any single comparison as evidence of universal, all-dimension superiority, and it now requires all cross-group claims to be anchored in the same formal benchmark rather than in mixed protocols.
 

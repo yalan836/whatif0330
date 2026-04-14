@@ -1,6 +1,21 @@
 import { ApiSettings, Message } from "../types";
 import { Logger } from "../utils/logger";
 
+async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}, timeoutMs = 60000) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export async function generateVideo(
   settings: ApiSettings,
   prompt: string,
@@ -31,11 +46,11 @@ export async function generateVideo(
     } else if (startImageUrl && startImageUrl.startsWith('data:image/')) {
       try {
         console.log("Uploading base64 image to server to get a public URL for Doubao Video API...");
-        const uploadRes = await fetch("/api/upload_image", {
+        const uploadRes = await fetchWithTimeout("/api/upload_image", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ image: startImageUrl })
-        });
+        }, 30000);
         if (uploadRes.ok) {
           const uploadData = await uploadRes.json();
           content.push({
@@ -53,7 +68,7 @@ export async function generateVideo(
       }
     }
 
-    const createRes = await fetch("/api/doubao/proxy", {
+    const createRes = await fetchWithTimeout("/api/doubao/proxy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -64,7 +79,7 @@ export async function generateVideo(
           content: content
         }
       })
-    });
+    }, 60000);
 
     let createData;
     try {
@@ -91,7 +106,7 @@ export async function generateVideo(
     while (attempts < maxAttempts) {
       attempts++;
       await new Promise(resolve => setTimeout(resolve, 5000));
-      const pollRes = await fetch(`/api/doubao/proxy?baseUrl=${encodeURIComponent(`https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks/${taskId}`)}&apiKey=${encodeURIComponent(settings.videoApiKey.trim())}`);
+      const pollRes = await fetchWithTimeout(`/api/doubao/proxy?baseUrl=${encodeURIComponent(`https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks/${taskId}`)}&apiKey=${encodeURIComponent(settings.videoApiKey.trim())}`, {}, 60000);
       let pollData;
       try {
         pollData = await pollRes.json();
@@ -250,11 +265,11 @@ export async function callAI(
 
   try {
     console.log(`[System Log] Calling ${settings.provider} LLM model via /api/ai/text: ${selectedModel}`);
-    const response = await fetch("/api/ai/text", {
+    const response = await fetchWithTimeout("/api/ai/text", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(buildTextRequestBody(settings, messages, systemInstruction))
-    });
+    }, 70000);
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.error || `HTTP ${response.status}`);
@@ -289,14 +304,14 @@ export async function testConnection(settings: ApiSettings): Promise<{ success: 
   try {
     if (settings.provider === 'gemini') {
       console.log(`[System Log] Testing Gemini LLM connection with model: ${settings.model || "gemini-3-flash-preview"}`);
-      const response = await fetch("/api/ai/test", {
+      const response = await fetchWithTimeout("/api/ai/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: settings.model || "gemini-3-flash-preview",
           apiKey: settings.apiKey?.trim()
         })
-      });
+      }, 30000);
       const data = await response.json();
       if (!response.ok || !data.success) {
         throw new Error(data.message || `HTTP ${response.status}`);
@@ -332,7 +347,7 @@ export async function testConnection(settings: ApiSettings): Promise<{ success: 
       if (!settings.imageApiKey?.trim()) {
         throw new Error("Gemini Image API Key is required.");
       }
-      const imageTestRes = await fetch("/api/ai/image", {
+      const imageTestRes = await fetchWithTimeout("/api/ai/image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -340,7 +355,7 @@ export async function testConnection(settings: ApiSettings): Promise<{ success: 
           seed: 1,
           apiKey: settings.imageApiKey.trim()
         })
-      });
+      }, 70000);
       if (!imageTestRes.ok) {
         const data = await imageTestRes.json();
         throw new Error(data.error || `HTTP ${imageTestRes.status}`);
@@ -397,7 +412,7 @@ export async function testConnection(settings: ApiSettings): Promise<{ success: 
       throw new Error("Doubao Video API Key is required.");
     }
     console.log(`[System Log] Testing Doubao Video connection with model: doubao-seedance-1-0-pro-fast-251015`);
-    const response = await fetch("/api/doubao/proxy", {
+    const response = await fetchWithTimeout("/api/doubao/proxy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -413,7 +428,7 @@ export async function testConnection(settings: ApiSettings): Promise<{ success: 
           ]
         }
       })
-    });
+    }, 60000);
     if (!response.ok) {
       const data = await response.json();
       console.error("[System Log] Doubao Video Test Error:", data);
@@ -451,15 +466,11 @@ export async function generateImage(
     } else {
       try {
         console.log(`[System Log] Generating image with Doubao model: ${model}`);
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout
-        
-        const response = await fetch("/api/doubao/images/generations", {
+        const response = await fetchWithTimeout("/api/doubao/images/generations", {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
           },
-          signal: controller.signal,
           body: JSON.stringify({
             baseUrl: baseUrl,
             apiKey: doubaoApiKey,
@@ -474,8 +485,7 @@ export async function generateImage(
               }
             }
           })
-        });
-        clearTimeout(timeoutId);
+        }, 60000);
 
         if (response.ok) {
           const textData = await response.text();
@@ -540,7 +550,7 @@ export async function generateImage(
   // Fallback to Gemini backend
   try {
     console.log(`[System Log] Generating image with Gemini model: gemini-2.5-flash-image`);
-    const response = await fetch("/api/ai/image", {
+    const response = await fetchWithTimeout("/api/ai/image", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -548,7 +558,7 @@ export async function generateImage(
         seed: Math.floor(Math.random() * 2147483647),
         apiKey: (settings.imageProvider === 'gemini' ? settings.imageApiKey : settings.apiKey)?.trim()
       })
-    });
+    }, 70000);
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.error || `HTTP ${response.status}`);

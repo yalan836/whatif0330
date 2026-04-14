@@ -4,6 +4,7 @@ import { runAblation } from "./runAblation";
 import { runRegression } from "./runRegression";
 import { initSurveyTemplate } from "./initSurveyTemplate";
 import { ensureTestingResultDir, regressionCsvPath, summaryNotesPath } from "./lib/paths";
+import { getPaperDisplayLabelByRawLabel } from "./lib/groupLabels";
 import { effectSizeCohenD, iqr, mean, median, welchTTestApprox } from "./lib/stats";
 import { readCsv } from "./lib/csv";
 
@@ -30,7 +31,7 @@ function buildSummary(
   lines.push("# Testing Summary Notes");
   lines.push("");
   lines.push(
-    `- 执行范围：P0+P1（并发1/2/4/8/16、消融默认Proposed且可通过环境变量扩展为多组对比、回归8类每类10、问卷模板20份）。`
+    `- 执行范围：P0+P1（并发1/2/4/8/16、消融默认Baseline C且可通过环境变量扩展为多组对比、回归8类每类10、问卷模板20份）。`
   );
   lines.push("- 统计门槛：样本<20仅描述统计；样本>=20报告 Welch 独立样本 t 检验近似、p 值、95% CI 与效应量；样本不平衡优先效应量与区间。");
   lines.push(`- 独立 Judge：${judgeProvider}/${judgeModel}（DashScope OpenAI-compatible API）。`);
@@ -46,7 +47,11 @@ function buildSummary(
 
   lines.push("## 2) Ablation");
   const groupDurations: Record<string, number[]> = {};
-  lines.push(`- 实际实验组：${ablationGroupNames.length ? ablationGroupNames.join(", ") : "无"}`);
+  lines.push(
+    `- 实际实验组：${
+      ablationGroupNames.length ? ablationGroupNames.map((groupName) => getPaperDisplayLabelByRawLabel(groupName)).join(", ") : "无"
+    }`
+  );
   for (const groupName of ablationGroupNames) {
     const rows = ablationRows.filter((row) => row.group === groupName);
     const durations = rows.map((row) => Number(row.avg_duration_ms));
@@ -61,15 +66,17 @@ function buildSummary(
       .filter((value) => Number.isFinite(value) && value > 0);
     groupDurations[groupName] = durations;
     lines.push(
-      `- ${groupName} (n=${rows.length})：均值=${mean(durations).toFixed(2)}ms, 中位数=${median(durations).toFixed(2)}ms, IQR=${iqr(durations).toFixed(2)}, 成功率=${(mean(success) * 100).toFixed(2)}%, 漂移率=${(mean(drift) * 100).toFixed(2)}%, Judge成功率=${(mean(judgeSuccess) * 100).toFixed(2)}%, 连贯性=${coherence.length ? mean(coherence).toFixed(2) : "NA"}, 人设保持=${persona.length ? mean(persona).toFixed(2) : "NA"}`
+      `- ${getPaperDisplayLabelByRawLabel(groupName)} (n=${rows.length})：均值=${mean(durations).toFixed(2)}ms, 中位数=${median(durations).toFixed(
+        2
+      )}ms, IQR=${iqr(durations).toFixed(2)}, 成功率=${(mean(success) * 100).toFixed(2)}%, 漂移率=${(mean(drift) * 100).toFixed(
+        2
+      )}%, Judge成功率=${(mean(judgeSuccess) * 100).toFixed(2)}%, 连贯性=${coherence.length ? mean(coherence).toFixed(2) : "NA"}, 人设保持=${
+        persona.length ? mean(persona).toFixed(2) : "NA"
+      }`
     );
   }
 
-  const pairings: Array<[string, string]> = [
-    ["Proposed", "Baseline A"],
-    ["Proposed", "Baseline B"],
-    ["Proposed", "Baseline C"],
-  ];
+  const pairings: Array<[string, string]> = [["Baseline C", "Baseline A"], ["Baseline C", "Baseline B"], ["Baseline C", "Proposed"]];
   const availableGroups = new Set(ablationGroupNames);
   const availablePairings = pairings.filter(([left, right]) => availableGroups.has(left) && availableGroups.has(right));
   if (availablePairings.length) {
@@ -83,10 +90,16 @@ function buildSummary(
       if (nMin >= 20) {
         const t = welchTTestApprox(a, b);
         lines.push(
-          `- ${left} vs ${right}：Welch t(${t.df === null ? "NA" : t.df.toFixed(2)})=${t.tValue === null ? "NA" : t.tValue.toFixed(3)}, ${formatPValue(t.pValue)}, 95%CI=${t.ci95 ? `[${t.ci95[0].toFixed(2)}, ${t.ci95[1].toFixed(2)}]` : "NA"}, d=${effect.toFixed(4)}`
+          `- ${getPaperDisplayLabelByRawLabel(left)} vs ${getPaperDisplayLabelByRawLabel(right)}：Welch t(${t.df === null ? "NA" : t.df.toFixed(
+            2
+          )})=${t.tValue === null ? "NA" : t.tValue.toFixed(3)}, ${formatPValue(t.pValue)}, 95%CI=${
+            t.ci95 ? `[${t.ci95[0].toFixed(2)}, ${t.ci95[1].toFixed(2)}]` : "NA"
+          }, d=${effect.toFixed(4)}`
         );
       } else {
-        lines.push(`- ${left} vs ${right}：样本不足20，仅报告效应量 d=${effect.toFixed(4)}。`);
+        lines.push(
+          `- ${getPaperDisplayLabelByRawLabel(left)} vs ${getPaperDisplayLabelByRawLabel(right)}：样本不足20，仅报告效应量 d=${effect.toFixed(4)}。`
+        );
       }
     }
   }
