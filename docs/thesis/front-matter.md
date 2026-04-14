@@ -4,38 +4,46 @@
 - Chapter 00 Abstract
 - Chapter 01 Introduction
 - 1.1 Background and Context
-- 1.2 Project Aim
-- 1.3 Project Objectives
+- 1.2 Research Aim and Scope
+- 1.3 Research Objectives
 - 1.4 Research Questions
-- 1.5 Significance and Potential Impact
+- 1.5 Research Significance and Contributions
 - 1.6 Thesis Structure
-- 1.7 Problem Space Snapshot
 - Chapter 02 Literature Review
 - 2.1 Academic Sources and Industry Practices
 - 2.2 Existing Solutions, Technologies, and Related Work
 - 2.3 Gaps in Current Knowledge
-- 2.4 本文定位
 - Chapter 03 Research Methodology
-- 3.1 Research Methods
-- 3.2 Data Collection Techniques
-- 3.3 Data Analysis Methods
-- 3.4 Research Philosophy and Strategy
+- 3.1 Research Design
+- 3.2 Data Collection
+- 3.2.1 Experiments
+- 3.3 Data Analysis
+- 3.4 Threats to Validity
 - 3.5 Validation Strategy and Experiment Design
-- Chapter 04 Technical Aspects / Solution Design
-- 4.1 System Architecture and Design
-- 4.2 Algorithms, Technologies, or Models Used
-- 4.3 Data Manipulation Techniques
-- 4.4 Code Explanation
+- Chapter 04 System Design
+- 4.1 Theory-to-Design Mapping
+- 4.2 System Architecture and Design
+- 4.3 Design Rationale and Technology Choices
+- 4.4 Data Manipulation Techniques
+- 4.4.1 Acquisition
+- 4.4.2 The Manipulation: Scoring and Sorting
+- 4.4.3 Output
+- 4.5 Code Explanation
+- 4.5.1 Pseudocode of the Memory-Selection Pipeline
+- 4.5.2 Mapping from Formula to Implementation
+- 4.5.3 State Commit and Multimodal Fill-back
 - Chapter 05 Implementation
 - 5.1 Implementation Details
+- 5.1 Core Implementation Evidence
 - 5.2 Development Environment and Tools
 - 5.3 Engineering Stability Baseline
-- Chapter 06 Testing
+- Chapter 06 Evaluation Setup
 - 6.1 Evaluation Strategy
 - 6.2 Evaluation Environment and Evidence Sources
 - 6.3 Hypotheses, Metrics, and Comparison Logic
-- 6.4 Execution Protocol and Scope Boundaries
-- Chapter 07 Results and Evaluation / Result Analysis
+- 6.3.1 Single-Response Latency Tests for Text, Image, and Video
+- 6.3.2 Four-Group Drift Tests
+- Chapter 07 Results and Analysis
 - 7.1 Empirical Findings
 - 7.2 Interpretation Against Research Questions
 - Chapter 08 Discussion and Reflection
@@ -55,25 +63,21 @@
 
 ## 2. List of Figures and Tables（手工版）
 ### Figures
-- Figure 1-1. Problem space comparison between traditional branching text games and the What-if dynamic generation system.
 - Figure 4-1. System architecture linking frontend orchestration, backend route handlers, and external multimodal services.
 - Figure 4-2. Logic flow of state-priority prompting, structured validation, and asynchronous multimodal fill-back.
-- Figure 4-3. Core interaction workflow with state-priority prompting, structured update validation, and graceful multimodal fallback.
-- Figure 4-4. Dynamic memory flow retrieval with recent-window preservation, heuristic historical scoring, and fixed-budget context injection.
-- Figure 5-2. Configuration entry interface for text, image, and video model setup before runtime validation.
-- Figure 5-3. Review journey interface showing storyboard accumulation and stitched multimodal assets.
-- Figure 5-4. Single-turn interaction sequence from player action to state update and UI feedback.
-- Figure 5-5. Mapping between player-facing narrative output and TypeScript-controlled backend structured state updates.
 - Figure 6-1. Testing matrix and evidence mapping.
 - Figure 6-2. Coverage map linking research questions, hypotheses, metrics, and data sources.
-- Figure 6-3. Structured logging sample with traceable fields used for testing evidence collection and audit.
+- Figure 7-1. Mean latency across single-response test slices.
+- Figure 7-2. Context-window growth trend under increasing round gaps.
 ### Tables
-- 说明：除 Table 5-1 外，其余表格当前在正文中以小节内 Markdown 表形式出现，Front Matter 按所在章节与内容主题手工列示，不额外虚构新编号。
-- 02.2 Related Work Comparison Matrix.
+- Table 4-1. Theory-to-design mapping from interactive narrative literature to system-level constraints.
 - Table 5-1. Development Environment and Toolchain.
-- 07.1.1 Concurrency Findings Table.
-- Table 7-1. Four-Group Drift Benchmark Overall Results.
-- Table 7-2. Four-Group Drift Benchmark Results by Type.
+- Table 6-1. Metrics and evidence mapping for single-response latency tests.
+- Table 6-2. Metrics and evidence mapping for four-group drift tests.
+- Table 7-1. Single-response latency evidence across text, image, and video slices.
+- Table 7-2. Context growth trend by round gap, latency, and token usage.
+- Table 7-3. Four-group drift benchmark overall results.
+- Table 7-4. Four-group drift benchmark results by fact type.
 
 ## 完成状态
 - [x] 目录已同步最终章节编号

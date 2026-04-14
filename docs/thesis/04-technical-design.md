@@ -3,6 +3,8 @@
 ## 4.1 Theory-to-Design Mapping
 文献调研显示，`Cavazza` 强调角色驱动互动叙事中的角色一致性与可行动机[6]，`Riedl and Young` 强调 plot 与 character 之间的平衡[7]，`Campbell` 提供了章节推进与关键转折的结构性理解[8]，而 `Mateas and Stern` 则强调互动戏剧中玩家输入、角色反应与戏剧张力之间的动态耦合[9]。因此，本文并将这些理论压缩为系统中的状态字段、规则边界、因果追踪和多轮回合约束，使叙事控制能够在真实 Web 工程环境中持续执行。
 
+*Table 4-1. Theory-to-design mapping from interactive narrative literature to system-level constraints.*
+
 | narrative element | theoretical basis | system-level realization |
 |---|---|---|
 | Character consistency | role-driven interactive storytelling [6][9] | 角色身份、关系、物品与关键条件被保存为结构化状态；模型输出后的事实提交以状态容器为准，避免自由叙事反向改写角色设定 |
@@ -56,10 +58,10 @@ graph TD
 在处理阶段，系统首先对候选记忆进行加权评分，再根据得分进行筛选。其抽象形式可写为：
 
 $$
-S = w_1R + w_2I + w_3S
+\mathrm{score}(h) = w_1 \cdot \mathrm{rel}(h,q) + w_2 \cdot \mathrm{rec}(h) + w_3 \cdot \mathrm{role}(h)
 $$
 
-其中，左侧的 $S$ 表示最终记忆分值；$R$ 表示当前查询与候选记忆之间的相关性，$I$ 表示该记忆在时间序列中的重要性或持续影响，右侧的 $S$ 表示与角色或状态约束相关的附加权重。系统据此对候选记忆按分值降序排列，在固定预算下保留少量高分片段；随后再按原始时间顺序重排，以避免仅凭分值筛选造成叙事时序断裂。
+其中，$\mathrm{score}(h)$ 表示候选历史消息 $h$ 的最终分值；$\mathrm{rel}(h,q)$ 表示候选消息与当前查询 $q$ 之间的相关性，在当前实现中以 token overlap 近似计算；$\mathrm{rec}(h)$ 表示候选消息在时间序列中的新近度；$\mathrm{role}(h)$ 表示基于消息角色的附加权重，用于区分 `assistant`、`user` 与 `system` 消息对后续生成的不同影响。系统据此对候选记忆按分值降序排列，在固定预算下保留少量高分片段；随后再按原始时间顺序重排，以避免仅凭分值筛选造成叙事时序断裂。
 
 ### 4.4.3 Output
 处理阶段的输出不是单一分数，而是一个供生成阶段直接使用的上下文包：其中包含被筛出的历史片段、固定最近窗口以及前置状态快照。换言之，输出结果的目标不是简单“找回更多历史”，而是在有限上下文预算下，把最可能影响后续事实、规则、状态与因果判断的证据组织为最终输入，并交给后续文本生成链路使用。
@@ -75,23 +77,49 @@ $$
 
 ```text
 Algorithm 4-1 Memory Selection and Runtime Commit
-Input: message stream M, latest query q, state snapshot X, context limit L, recall budget K
-Output: final context C and validated runtime updates
+Require:
+    M: Array<Message>              // complete message stream
+    q: Message                     // latest user query
+    X: HashMap<String, Any>        // current state snapshot
+    L: Integer                     // recent-window size
+    K: Integer                     // recall budget
+Ensure:
+    C: Array<Message | StateSnapshot>
+    U: HashMap<String, Any>        // validated structured runtime updates
 
-1. Split M into recent window R_recent and historical candidates H
-2. For each memory h in H:
-3.     Compute relevance R(h, q)
-4.     Compute temporal importance I(h)
-5.     Compute source/state weight S(h)
-6.     Score(h) = w1 * R(h, q) + w2 * I(h) + w3 * S(h)
-7. Sort H by Score(h) in descending order
-8. Keep Top-K memories and reorder them chronologically
-9. Compose final context C = [state snapshot X; selected memories; recent window]
-10. Call text model with C
-11. Parse structured output and validate state updates
-12. Commit validated state updates into runtime store
-13. Launch asynchronous image/video generation and fill results back into storyboard
+R_recent <- last L messages of M
+H <- remaining historical messages
+Scored <- empty Array<HashMap{message: Message, score: Float}>
+
+for each h in H do
+    r <- ComputeRelevance(h, q)
+    i <- ComputeRecency(h)
+    s <- ComputeRoleWeight(h)
+    score <- w1 * r + w2 * i + w3 * s
+    append {message: h, score: score} to Scored
+end for
+
+sort Scored by score in descending order
+Selected <- TopK(Scored, K)
+sort Selected by message.timestamp in ascending order
+C <- ComposeContext(X, Selected, R_recent)
+
+y <- CallTextModel(C)
+U <- ParseStructuredOutput(y)
+
+// validate rule-constrained state transitions before commit,
+// e.g., whether the character can move to the target node and
+// whether referenced inventory items or map objects already exist
+if Validate(U, X) then
+    Commit(U)
+    LaunchAsyncImageVideoGeneration()
+    FillBackStoryboardMedia()
+else
+    RejectOrRollbackToPreviousValidState()
+end if
 ```
+
+复杂度说明：设历史候选数为 `N = |H|`，召回上限为 `K`。评分遍历为 `O(N)`；按分数排序为 `O(N log N)`；取 Top-`K` 后按时间重排为 `O(K log K)`。因此，记忆选择主流程的时间复杂度为 `O(N log N + K log K)`，当 `K << N` 时可近似视为 `O(N log N)`；额外空间复杂度为 `O(N)`。外部模型调用与多模态异步回填的网络等待时间不计入上述算法复杂度。
 
 在逻辑层面，该流程意味着：输入消息流后，系统先划分最近窗口与候选历史；再对候选历史计算分值、执行降序排序并保留前 $K$ 条；随后按时间顺序重排，并与状态快照、最近窗口共同组成最终上下文。文本模型返回后，系统只解析并提交通过校验的结构化状态增量，而图像与视频链路则以异步方式回填到同一轮的分镜记录中。
 

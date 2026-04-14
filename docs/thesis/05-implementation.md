@@ -6,55 +6,62 @@
 在实现层，系统首先通过统一日志口径记录输入、输出、状态变化与异常路径，以支撑回放分析和实验复核；同时采用文本先返回、图像与视频异步回填的多模态处理方式，避免慢链路任务阻塞主交互。对于长上下文治理，系统在保留最近窗口的同时对较早历史进行语义召回与回注，以在有限上下文预算下保留关键约束信息。运行时状态则始终以结构化字段为准，自由叙事文本只承担展示作用，不直接覆写库存、地图、HP 等系统事实。结局后的回顾旅程界面进一步汇总分镜、图像与视频结果，用于支持整段互动过程的回放与复查。
 
 ### Core Implementation Evidence
-下面给出与本文方法直接对应的三段核心实现代码节选。它们分别对应历史语义召回、结构化状态提交以及多模态异步回填三条关键链路。
+下面给出与本文方法直接对应的三段核心实现代码节选。它们分别对应动态记忆打分、结构化状态提交以及多模态异步回填三条关键链路。
 
-首先，向量召回是文本路由内部的实际检索函数。系统先将当前输入与候选历史统一向量化，再按余弦相似度排序，并保留固定数量的高相关历史片段：
+首先，本文默认主线采用的不是纯向量召回，而是启发式动态记忆打分函数。系统对候选历史同时计算 token overlap 近似的相关性、基于消息位置的新近度，以及按消息角色设置的附加权重，再组合为最终分值：
 
 ```ts
-async function selectEmbeddingRelevantMessages(
-  candidateHistorical: Message[],
+function computeImportanceScore(
+  message: Message,
   lastUserMessage: Message,
-  ragLimit: number,
-  embeddingApiKey: string,
-  embeddingModel: string,
-  embeddingBaseUrl: string
+  totalMessages: number,
+  index: number,
+  scoring?: TextRequest["retrievalScoring"]
 ) {
-  const embeddingInputs = [
-    normalizeEmbeddingText(lastUserMessage.content),
-    ...candidateHistorical.map((message) => normalizeEmbeddingText(message.content)),
-  ];
-  const [queryVector, ...messageVectors] = await embedTexts(
-    embeddingInputs,
-    embeddingApiKey,
-    embeddingModel,
-    embeddingBaseUrl
-  );
-  return candidateHistorical
-    .map((message, index) => ({
-      message,
-      score: computeCosineSimilarity(queryVector, messageVectors[index] || []),
-    }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, ragLimit)
-    .sort((a, b) => a.message.timestamp - b.message.timestamp)
-    .map((item) => item.message);
+  const messageTokens = new Set(tokenize(message.content));
+  const userTokens = tokenize(lastUserMessage.content);
+  const overlap = userTokens.filter((token) => messageTokens.has(token)).length;
+  const relevance = userTokens.length > 0 ? overlap / userTokens.length : 0;
+  const recency = totalMessages > 1 ? index / (totalMessages - 1) : 1;
+  const relevanceWeight = Number.isFinite(scoring?.relevanceWeight) ? Number(scoring?.relevanceWeight) : 0.6;
+  const recencyWeight = Number.isFinite(scoring?.recencyWeight) ? Number(scoring?.recencyWeight) : 0.25;
+  const roleFactorWeight = Number.isFinite(scoring?.roleFactorWeight) ? Number(scoring?.roleFactorWeight) : 0.15;
+  const roleWeights = scoring?.roleWeights || {};
+  const roleWeight =
+    typeof roleWeights[message.role] === "number"
+      ? Number(roleWeights[message.role])
+      : message.role === "assistant"
+        ? 0.55
+        : message.role === "user"
+          ? 0.7
+          : 0.25;
+  return relevance * relevanceWeight + recency * recencyWeight + roleWeight * roleFactorWeight;
 }
 ```
 
-对应地，文本主链路是把召回结果与固定最近窗口合并，再作为最终上下文送入模型。这一步把“最近窗口 + 语义召回 + 固定预算”的 机制接到了生成入口：
+对应地，文本主链路会对候选历史执行评分、降序排序、Top-K 筛选与按时间重排，再与最近窗口共同拼接为最终输入。这一步把第四章中的“相关性 + 新近度 + 角色权重”真正接到了运行入口：
 
 ```ts
-const relevantMessages = await selectEmbeddingRelevantMessages(
-  candidateHistorical,
-  lastUserMessage,
-  safeRagLimit,
-  embeddingApiKey,
-  embeddingModel,
-  embeddingBaseUrl
-);
+const scored = candidateHistorical
+  .map((message, index) => ({
+    message,
+    score: computeImportanceScore(
+      message,
+      lastUserMessage,
+      candidateHistorical.length,
+      index,
+      body.retrievalScoring
+    ),
+  }))
+  .sort((a, b) => b.score - a.score)
+  .slice(0, safeRagLimit)
+  .sort((a, b) => a.message.timestamp - b.message.timestamp)
+  .map((item) => item.message);
 
-const combinedMessages = [...relevantMessages, ...recentMessages];
+const combinedMessages = [...scored, ...recentMessages];
 ```
+
+需要特别说明的是，代码中确实还保留了 `selectEmbeddingRelevantMessages()` 与 `embedTexts()`，但它们服务于 `baseline_c` 的对照实验路径，而不是本文默认主线。该路径在每轮比较中对当前 query 与候选历史执行向量化并按余弦相似度排序，目的是为第 6 章和第 7 章提供一条可对照的通用向量检索基线，而非代表线上主流程已经采用向量缓存或向量数据库持久化机制。
 
 其次，系统事实并不由自由叙事文本直接决定，而是统一写入 Zustand 状态容器。模型返回结构化字段后，前端通过 `setGameState()` 提交世界规则、地图节点与历史记录，使后续界面渲染和规则判断都以同一份运行时状态为依据：
 
@@ -108,12 +115,14 @@ generateVideo(apiSettings, videoPrompt, firstFrameImageUrl, duration).then(video
 });
 ```
 
-上述三段代码共同对应了本文实现层的核心闭环：历史事件先被语义召回并压缩回注，随后模型输出的结构化结果被提交为系统事实，最后图像与视频资源以异步回填方式补全到同一分镜记录中。
+上述三段代码共同对应了本文实现层的核心闭环：历史事件先被动态检索并压缩回注，随后模型输出的结构化结果被提交为系统事实，最后图像与视频资源以异步回填方式补全到同一分镜记录中。
 
 ## 5.2 Development Environment and Tools
 实现环境采用统一的 JavaScript/TypeScript 工具链，以降低跨层集成复杂度。运行时以 Node.js 驱动，前后端统一在 Next.js App Router 架构下组织，状态管理与业务编排由前端控制层和集中状态容器共同完成；外部模型调用通过服务封装与路由代理分层处理，以保证鉴权边界清晰和失败路径可控。为保证复现一致性，开发与验证均在同一项目代码基线下进行，并通过结构化日志验证修复是否产生预期行为变化。
 
-| Table 5-1 Development Environment and Toolchain | 版本/说明 |
+*Table 5-1. Development environment and toolchain.*
+
+| item | 版本/说明 |
 |---|---|
 | Operating System | Windows (项目开发机环境) |
 | Runtime | Node.js v24.14.0 |
@@ -125,6 +134,11 @@ generateVideo(apiSettings, videoPrompt, firstFrameImageUrl, duration).then(video
 | API Integration | Route Handlers（文本/图像/视频/日志端点） |
 | Logging & Observability | 结构化日志（请求级追踪字段） |
 | Build/Package Tooling | npm + Next.js 默认构建链 |
+
+### Deployment Architecture
+当前线上版本采用 Vercel 承载前端页面与 Next.js Route Handlers 的单仓全栈部署形态，前后端同域运行，公共 Web 入口与 API 网关保持一致的请求边界。就仓库中的实际实现而言，核心链路按 Node.js 运行时组织：前端通过 `src/services/aiService.ts` 调用 `/api/ai/text`、`/api/doubao/proxy` 与 `/api/video/join` 等 Route Handlers，再由这些处理器转发到外部模型服务、统一记录日志并返回结构化结果。
+
+视频长任务并不是通过单个长时间阻塞的 serverless 请求维持，而是采用“提交任务 - 获取 task id - 前端轮询 - 结果回填”的生命周期管理机制。具体来说，前端先向 `/api/doubao/proxy` 发送一次创建任务请求；外部服务返回 task id 后，前端以约 5 秒间隔重复发起短时 GET 轮询，每次轮询都由 Route Handler 代理到上游任务状态接口；成功后再把 `videoUrl` 回填到 `storyboard`。因此，长时间等待被拆成多次短生命周期请求，而不是把一次函数调用持续挂起数十秒以上；代理层当前还为单次上游请求设置了约 50 秒超时，以避免单次轮询占满函数执行时长。该设计的目标不是消除外部视频生成的高延迟，而是在 Serverless 约束下把“等待视频完成”转化为可恢复、可中断、可记录的异步任务流。
 
 
 ## 5.3 Engineering Stability Baseline

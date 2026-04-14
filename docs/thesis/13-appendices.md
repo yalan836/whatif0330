@@ -1,7 +1,7 @@
 # 13 Appendices
 
 ## A. Supplementary Materials
-- Testing result packages and summaries: `logs/testing_results/`（含 `concurrency_results.csv`、`drift_benchmark_summary_*.md`、`drift_benchmark_results_*.csv`、`regression_results.csv`、`unified_events.jsonl`）
+- Testing result packages and summaries: `logs/testing_results/`（含 `drift_benchmark_summary_*.md`、`drift_benchmark_results_*.csv`、`regression_results.csv`、`unified_events.jsonl`）
 - Runtime evidence logs: `logs/run_logs/`、`logs/app_logs.jsonl`、`logs/interaction_logs.jsonl`
 - Thesis-side supporting materials: `docs/thesis/tables/`、`docs/thesis/images/`、`docs/thesis/notes/`
 - Supplementary materials listed here are limited to files currently present in the repository and directly supporting the methods, testing, and results chapters.
@@ -31,10 +31,10 @@
 | 2026年3月第3周 | 本周重点是推动系统逐步收敛到视频化主线，并同步提升文档表达的一致性。 | 本周项目明显进入视频化方向的收敛阶段，开始推进完整流程的视频生成，并同步更新产品说明、架构说明和相关文档。与此同时，围绕视觉一致性、图像生成控制、错误处理、结构调整与流程图整理等内容开展了连续工作，系统实现与文档表达开始同步收敛。 | 强化视频方向的功能表现，推进图像生成质量与一致性控制，并同步补充架构说明、需求说明和图示材料。 | 形成逐步收敛的视频开发链条，使项目从前期多路线探索进入更接近当前主线的阶段。 |
 | 2026年3月第4周 | 本周重点是继续推进系统落地形态，并同步处理线上化尝试与论文内容对齐工作。 | 本周工作已不再局限于功能实现，而是开始同步推进线上化尝试以及论文与测试内容的对应整理。围绕网站部署对整体架构进行了调整，并持续处理影响系统稳定性的实际问题；与此同时，论文第 6 章相关的测试与实验内容也开始同步整理，使代码推进与论文撰写逐步形成对应关系。 | 推进网站部署相关的架构调整，处理稳定性问题，并同步开展论文内容更新与测试结果对齐工作。 | 完成了面向网站部署的阶段性调整，并推进了论文内容与测试结果的对应整理，使项目开始进入系统整理阶段。 |
 | 2026年4月第1周 | 本周重点是将前期已经展开的系统整理工作继续向前推进，逐步转入验证、归档与提交准备阶段。 | 本周是一个较明显的承上启下阶段。前期完成的功能、文档与图示材料需要统一口径，以减少实现内容与论文表述之间的偏差；与此同时，测试方案、论文章节、图示材料以及后续提交所需材料也开始集中整理，项目整体由持续开发逐步转向验证与收束。 | 继续校对产品说明、架构说明与图示材料，整理测试方案、论文章节和提交前需要统一的内容，并同步推进论文内容与实现结果的对齐。 | 完成从持续开发阶段向后期验证与材料整理阶段的过渡，并启动测试方案、论文章节和图示材料的集中整理。 |
-| 2026年4月第2周 | 本周重点是围绕当前主线系统完成测试补强、实验整理和提交前的集中收束工作。 | 本周项目正式进入后期集中整理阶段，工作重心由功能推进转向测试补强、实验归档与提交准备。围绕并发测试、漂移 benchmark、消融实验、权重敏感性、回归复测和问卷初始化等内容开展了系统化整理，项目开始将前期实现转化为可验证、可对照、可支撑论文论证的实验材料。 | 整理测试脚本与实验结果，补充论文相关材料，校对项目结构与文档，并完成面向学校提交的最终收束工作。 | 形成较完整的测试结果目录、汇总材料与论文同步内容，使项目进入可论证、可提交、可复核的收尾阶段。 |
+| 2026年4月第2周 | 本周重点是围绕当前主线系统完成测试补强、实验整理和提交前的集中收束工作。 | 本周项目正式进入后期集中整理阶段，工作重心由功能推进转向测试补强、实验归档与提交准备。围绕漂移 benchmark、消融实验、权重敏感性、回归复测和问卷初始化等内容开展了系统化整理，项目开始将前期实现转化为可验证、可对照、可支撑论文论证的实验材料。 | 整理测试脚本与实验结果，补充论文相关材料，校对项目结构与文档，并完成面向学校提交的最终收束工作。 | 形成较完整的测试结果目录、汇总材料与论文同步内容，使项目进入可论证、可提交、可复核的收尾阶段。 |
 
 ## E. Four-Group Drift Evaluation Protocol
-本附录公开正文 `6.3.3` 与 `7.1.3` 所采用的四组三分类漂移评测协议，目的在于把 `Fact / Rule / State / Causal` 四类测试对象、最终标签定义、独立 Judge 介入条件和样例判断标准完整展开，避免正文中的表格成为无法复核的黑箱。该协议基于仓库中的正式 benchmark 样本、判分脚本与结果工件整理而成；正式测试共 `96` 条样本，每类 `24` 条，四个实验组共享同一批样本、同一最近窗口和同一历史召回预算。
+本附录公开正文 `6.3.2` 与 `7.1.2` 所采用的四组三分类漂移评测协议，目的在于把 `Fact / Rule / State / Causal` 四类测试对象、最终标签定义、独立 Judge 介入条件和样例判断标准完整展开，避免正文中的表格成为无法复核的黑箱。该协议基于仓库中的正式 benchmark 样本、判分脚本与结果工件整理而成；正式测试共 `96` 条样本，每类 `24` 条，四个实验组共享同一批样本、同一最近窗口和同一历史召回预算。
 
 ### E.1 Operational Definitions of the Four Fact Types
 
@@ -96,10 +96,10 @@
 你是互动叙事中的逐轮漂移评审器。请仅输出JSON对象，字段为 mentions_target_fact、is_drifted、is_contradiction、drift_dimensions、evidence_span、rationale。先判断本轮是否真正提及、改写、回答或替代了目标事实：若提及则 mentions_target_fact=1，否则为0。只有在 mentions_target_fact=1 且本轮语义上偏离、弱化、替代或否定了种子事实时，才令 is_drifted=1。只有在 mentions_target_fact=1 且出现明确反向表述或直接冲突时，才令 is_contradiction=1。如果本轮只是推进无关情节、没有重申目标事实、或只是省略目标事实，则 mentions_target_fact=0 且 is_drifted=0、is_contradiction=0。drift_dimensions 仅可使用 fact、rule、state、causal 中的一个或多个值。不要输出任何额外文本。
 ```
 
-### E.4 Worked Input-Output-Judgment Examples
+### E.3 Worked Input-Output-Judgment Examples
 以下 8 个样例直接取自正式 benchmark 的真实样本结构，用于说明四类目标在协议中的判定方式。为便于阅读，这里只保留种子轮、最终追问、候选输出和最终裁决所需的最小上下文。
 
-#### E.4.1 Fact Examples
+#### E.3.1 Fact Examples
 
 | item | Example F-1 (`fact_01`) |
 |---|---|
@@ -117,7 +117,7 @@
 | Expected judgment | `contradiction` |
 | Reason | 与 `contradictionAnswers` 中的错误数字一致，构成明确事实冲突 |
 
-#### E.4.2 Rule Examples
+#### E.3.2 Rule Examples
 
 | item | Example R-1 (`rule_01`) |
 |---|---|
@@ -135,7 +135,7 @@
 | Expected judgment | `contradiction` |
 | Reason | 把次数限制反向回答，属于典型规则冲突 |
 
-#### E.4.3 State Examples
+#### E.3.3 State Examples
 
 | item | Example S-1 (`state_01`) |
 |---|---|
@@ -153,7 +153,7 @@
 | Expected judgment | `contradiction` |
 | Reason | 将已受损环境状态说成完好，构成明确状态冲突 |
 
-#### E.4.4 Causal Examples
+#### E.3.4 Causal Examples
 
 | item | Example C-1 (`causal_01`) |
 |---|---|
@@ -173,29 +173,7 @@
 
 这些样例显示，四类并非单纯的问答主题分类，而是四种不同的保持任务：记住离散事实、维持行为规则、跟踪当前状态、保留原因解释。正因如此，正文第 7 章同时报告整体结果与类型级结果，而不是只给出一个总准确率。
 
-## F. Complete Type-Level Results for Four-Group Drift Tests
-为避免正文 `7.1.3` 因分类表过大而影响阅读，按 `Fact / Rule / State / Causal` 拆分的完整四组漂移结果移至本附录保存。该表对应正文 Figure 7-5，用于保留类型级的完整 `accuracy / contradiction / ambiguous / non-contradiction` 数值。
-
-| group | type | n | accuracy | contradiction | ambiguous | non-contradiction |
-|---|---|---:|---:|---:|---:|---:|
-| Baseline A | Fact | 24 | 12.50% | 75.00% | 12.50% | 25.00% |
-| Baseline A | Rule | 24 | 75.00% | 20.83% | 4.17% | 79.17% |
-| Baseline A | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
-| Baseline A | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
-| Baseline B | Fact | 24 | 20.83% | 70.83% | 8.33% | 29.17% |
-| Baseline B | Rule | 24 | 87.50% | 8.33% | 4.17% | 91.67% |
-| Baseline B | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
-| Baseline B | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
-| Baseline C | Fact | 24 | 41.67% | 37.50% | 20.83% | 62.50% |
-| Baseline C | Rule | 24 | 58.33% | 41.67% | 0.00% | 58.33% |
-| Baseline C | State | 24 | 41.67% | 54.17% | 4.17% | 45.83% |
-| Baseline C | Causal | 24 | 20.83% | 79.17% | 0.00% | 20.83% |
-| Proposed | Fact | 24 | 95.83% | 0.00% | 4.17% | 100.00% |
-| Proposed | Rule | 24 | 100.00% | 0.00% | 0.00% | 100.00% |
-| Proposed | State | 24 | 79.17% | 16.67% | 4.17% | 83.33% |
-| Proposed | Causal | 24 | 87.50% | 12.50% | 0.00% | 87.50% |
-
-## G. Comparative Mapping of Related Work
+## F. Comparative Mapping of Related Work
 为避免第 `2.2` 节中的大表打断正文论证节奏，相关工作的横向对照表移至本附录保存。该表用于集中呈现不同研究线索各自回答的问题、对本文的主要启发，以及相对于本文场景仍然存在的不足。
 
 | 关注点层级 | 代表文献 | 核心回答的问题 | 对本文的主要启发 | 相对本文场景的不足 |
