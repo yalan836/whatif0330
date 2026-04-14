@@ -173,6 +173,39 @@
 
 这些样例显示，四类并非单纯的问答主题分类，而是四种不同的保持任务：记住离散事实、维持行为规则、跟踪当前状态、保留原因解释。正因如此，正文第 7 章同时报告整体结果与类型级结果，而不是只给出一个总准确率。
 
+### E.4 Full Numeric Result Tables
+为保持第 `7.1.2` 节正文的可读性，四组漂移评测的完整数值表由正文主文移动至本附录保存。正文使用 Figure 7-3 与 Figure 7-4 展示主要排序与类型差异，本节则保留可复核的完整数值结果。
+
+*Table E-1. Four-group drift benchmark overall results.*
+
+| group | n | accuracy | contradiction | ambiguous | non-contradiction | final_judge_agreement | judge_contact_rate | judge_drift_when_contacted |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline A | 96 | 27.08% | 67.71% | 5.21% | 32.29% | 27.96% | 3.50% | 21.62% |
+| Baseline B | 96 | 32.29% | 63.54% | 4.17% | 36.46% | 32.63% | 3.88% | 9.76% |
+| Baseline C | 96 | 40.63% | 53.13% | 6.25% | 46.88% | 42.86% | 4.55% | 12.50% |
+| Proposed | 96 | 90.63% | 7.29% | 2.08% | 92.71% | 91.58% | 4.26% | 33.33% |
+
+*Table E-2. Four-group drift benchmark results by fact type.*
+
+| group | type | n | accuracy | contradiction | ambiguous | non-contradiction |
+|---|---|---:|---:|---:|---:|---:|
+| Baseline A | Fact | 24 | 12.50% | 75.00% | 12.50% | 25.00% |
+| Baseline A | Rule | 24 | 75.00% | 20.83% | 4.17% | 79.17% |
+| Baseline A | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
+| Baseline A | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
+| Baseline B | Fact | 24 | 20.83% | 70.83% | 8.33% | 29.17% |
+| Baseline B | Rule | 24 | 87.50% | 8.33% | 4.17% | 91.67% |
+| Baseline B | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
+| Baseline B | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
+| Baseline C | Fact | 24 | 41.67% | 37.50% | 20.83% | 62.50% |
+| Baseline C | Rule | 24 | 58.33% | 41.67% | 0.00% | 58.33% |
+| Baseline C | State | 24 | 41.67% | 54.17% | 4.17% | 45.83% |
+| Baseline C | Causal | 24 | 20.83% | 79.17% | 0.00% | 20.83% |
+| Proposed | Fact | 24 | 95.83% | 0.00% | 4.17% | 100.00% |
+| Proposed | Rule | 24 | 100.00% | 0.00% | 0.00% | 100.00% |
+| Proposed | State | 24 | 79.17% | 16.67% | 4.17% | 83.33% |
+| Proposed | Causal | 24 | 87.50% | 12.50% | 0.00% | 87.50% |
+
 ## F. Comparative Mapping of Related Work
 为避免第 `2.2` 节中的大表打断正文论证节奏，相关工作的横向对照表移至本附录保存。该表用于集中呈现不同研究线索各自回答的问题、对本文的主要启发，以及相对于本文场景仍然存在的不足。
 

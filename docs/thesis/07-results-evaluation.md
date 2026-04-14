@@ -53,39 +53,21 @@ Figure 7-2 显示，随着 `round_gap` 增长，平均请求耗时整体上升�
 
 在当前正式结果中，Proposed 在整体 accuracy 与 non-contradiction 上数值最高，说明在当前共享用户脚本与统一判分协议下，通用向量检索对关键约束线索的覆盖最稳定；Baseline C 虽优于 Baseline A/B，但仍未达到 Proposed 的整体水平。
 
-*Table 7-3. Four-group drift benchmark overall results.*
+![Figure 7-3. Four-group drift benchmark overall results.](images/fig-7-3-four-group-drift-overall.svg)
 
-| group | n | accuracy | contradiction | ambiguous | non-contradiction | final_judge_agreement | judge_contact_rate | judge_drift_when_contacted |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Baseline A | 96 | 27.08% | 67.71% | 5.21% | 32.29% | 27.96% | 3.50% | 21.62% |
-| Baseline B | 96 | 32.29% | 63.54% | 4.17% | 36.46% | 32.63% | 3.88% | 9.76% |
-| Baseline C | 96 | 40.63% | 53.13% | 6.25% | 46.88% | 42.86% | 4.55% | 12.50% |
-| Proposed | 96 | 90.63% | 7.29% | 2.08% | 92.71% | 91.58% | 4.26% | 33.33% |
+*Figure 7-3. Four-group drift benchmark overall results.*
 
-按类型拆分后，这一差异仍然成立。`Fact` 主要反映离散叙事实体是否被记住，`Rule` 检验行为边界是否被遵守，`State` 关注运行时世界状态是否被持续跟踪，`Causal` 则检验系统能否跨轮保持“事件为何发生”的解释链。`Proposed` 在四类中整体保持最稳定，而 Baseline C 虽然相较 A/B 有所改善，但在 `State` 与 `Causal` 上仍暴露出明显短板。完整分类结果保留在 Table 7-4 中，更多协议细节见 Appendix E。
+Figure 7-3 以可视化方式汇总了四组在整体 `accuracy` 与 `non-contradiction` 上的差异。为避免正文被大表打断，完整数值结果移至 Appendix E 的 Table E-1。
 
-*Table 7-4. Four-group drift benchmark results by fact type.*
+按类型拆分后，这一差异仍然成立。`Fact` 主要反映离散叙事实体是否被记住，`Rule` 检验行为边界是否被遵守，`State` 关注运行时世界状态是否被持续跟踪，`Causal` 则检验系统能否跨轮保持“事件为何发生”的解释链。`Proposed` 在四类中整体保持最稳定，而 Baseline C 虽然相较 A/B 有所改善，但在 `State` 与 `Causal` 上仍暴露出明显短板。
 
-| group | type | n | accuracy | contradiction | ambiguous | non-contradiction |
-|---|---|---:|---:|---:|---:|---:|
-| Baseline A | Fact | 24 | 12.50% | 75.00% | 12.50% | 25.00% |
-| Baseline A | Rule | 24 | 75.00% | 20.83% | 4.17% | 79.17% |
-| Baseline A | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
-| Baseline A | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
-| Baseline B | Fact | 24 | 20.83% | 70.83% | 8.33% | 29.17% |
-| Baseline B | Rule | 24 | 87.50% | 8.33% | 4.17% | 91.67% |
-| Baseline B | State | 24 | 16.67% | 79.17% | 4.17% | 20.83% |
-| Baseline B | Causal | 24 | 4.17% | 95.83% | 0.00% | 4.17% |
-| Baseline C | Fact | 24 | 41.67% | 37.50% | 20.83% | 62.50% |
-| Baseline C | Rule | 24 | 58.33% | 41.67% | 0.00% | 58.33% |
-| Baseline C | State | 24 | 41.67% | 54.17% | 4.17% | 45.83% |
-| Baseline C | Causal | 24 | 20.83% | 79.17% | 0.00% | 20.83% |
-| Proposed | Fact | 24 | 95.83% | 0.00% | 4.17% | 100.00% |
-| Proposed | Rule | 24 | 100.00% | 0.00% | 0.00% | 100.00% |
-| Proposed | State | 24 | 79.17% | 16.67% | 4.17% | 83.33% |
-| Proposed | Causal | 24 | 87.50% | 12.50% | 0.00% | 87.50% |
+![Figure 7-4. Four-group drift benchmark accuracy by fact type.](images/fig-7-4-four-group-drift-by-type.svg)
 
-综合 Table 7-3 与 Table 7-4，可以看出四组在当前协议下呈现稳定的数值分层：Proposed 最高，Baseline C 次之，Baseline A/B 较弱。尤其值得注意的是，Baseline C 并未稳定超越通用向量检索，这意味着当前启发式动态记忆流并不自动等价于更强的结构化约束保持。这里的比较结论应被理解为“在共享起点、共享用户脚本、统一预算与统一 rubric 下的相对结果”，而不是对所有互动叙事场景都成立的普遍排序。对异常信号的最小必要回看表明，剩余失败主要仍集中在上下文召回不足、生成与状态协调不一致，以及外部链路异常三类失败来源；其中特别是 Baseline C 在 `State` 与 `Causal` 上的短板，将在第 8 章进一步讨论。
+*Figure 7-4. Four-group drift benchmark accuracy by fact type.*
+
+Figure 7-4 进一步显示，这一优势并非集中于单一维度，而是在 `Fact / Rule / State / Causal` 四类保持任务中均可观察到。完整分类结果表见 Appendix E。
+
+综合 Figure 7-3、Figure 7-4 以及 Appendix E 中的完整数值表，可以看出四组在当前协议下呈现稳定的数值分层：Proposed 最高，Baseline C 次之，Baseline A/B 较弱。尤其值得注意的是，Baseline C 并未稳定超越通用向量检索，这意味着当前启发式动态记忆流并不自动等价于更强的结构化约束保持。这里的比较结论应被理解为“在共享起点、共享用户脚本、统一预算与统一 rubric 下的相对结果”，而不是对所有互动叙事场景都成立的普遍排序。对异常信号的最小必要回看表明，剩余失败主要仍集中在上下文召回不足、生成与状态协调不一致，以及外部链路异常三类失败来源；其中特别是 Baseline C 在 `State` 与 `Causal` 上的短板，将在第 8 章进一步讨论。
 
 ## 7.2 Interpretation Against Research Questions
 本节在前述结果呈现基础上，进一步围绕 RQ1–RQ3 展开综合分析。
