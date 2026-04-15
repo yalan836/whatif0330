@@ -206,6 +206,21 @@
 | Proposed | State | 24 | 79.17% | 16.67% | 4.17% | 83.33% |
 | Proposed | Causal | 24 | 87.50% | 12.50% | 0.00% | 87.50% |
 
+### E.5 Human-Judge Calibration Results
+为回应审稿人对 `LLM-as-a-Judge` 可靠性的质疑，本文进一步从 `96` 条正式漂移样本中按 `group x fact_type` 分层随机抽取 `16` 条，组织人工盲审，并将人工标签与独立 Judge 输出进行一致性比较。相关结果如 Table E-3 与 Figure E-1 所示。
+
+*Table E-3. Blind human calibration summary for the independent Judge.*
+
+| calibration target | sample size | sampling rule | agreement rate | Cohen's Kappa | interpretation |
+|---|---:|---|---:|---:|---|
+| Human vs Judge | 16 | Stratified random sample over `group x fact_type` from the 96 formal drift-benchmark items | 81.25% | 0.6620 | Small-sample but substantial agreement |
+
+![Figure E-1. Human vs Judge confusion matrix on the blind calibration sample.](images/fig-e-1-human-judge-confusion-matrix.svg)
+
+*Figure E-1. Human vs Judge confusion matrix on the blind calibration sample.*
+
+从混淆矩阵看，当前分歧主要集中在 `ambiguous` 与其他两类标签之间的边界，而 `correct` 与 `contradiction` 的一致性相对更稳定。这说明 Judge 在明确事实冲突与明确保持两端表现较好，但在“结论方向正确、解释理由不充分”这一类灰区样本上，仍存在与人工判断不同的收缩倾向。因此，这组结果可以作为 Judge 已获得初步人工对齐证据的依据，但仍不足以将其提升为可无条件替代人工黄金标准的裁判器。
+
 ## F. Comparative Mapping of Related Work
 为避免第 `2.2` 节中的大表打断正文论证节奏，相关工作的横向对照表移至本附录保存。该表用于集中呈现不同研究线索各自回答的问题、对本文的主要启发，以及相对于本文场景仍然存在的不足。
 
