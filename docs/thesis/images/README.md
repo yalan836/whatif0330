@@ -40,15 +40,15 @@
 - 图文一致性：正文会将该机制解释为实时 Web 交互、上下文预算与规则约束下的工程取舍，而不是将其包装为比语义向量检索更先进的检索方法
 - 章节引用：`docs/thesis/04-technical-design.md`
 
-## Proposed（向量检索方案）说明
-- 用途说明：作为 Chapter 06/07 中与 `Baseline A / B / C / Proposed` 对照框架一致的通用 RAG 检索方案，不替代 Figure 4-4 的启发式机制图
-- 当前实现口径：`Proposed` 使用独立 embedding 检索，从历史消息中按向量相似度召回固定上限的候选片段（当前为 Top-5），再与最近窗口共同送入文本模型
-- 写作约束：在论文中将其表述为“通用 embedding-based retrieval / vector retrieval 方案”；同时注意与当前项目默认启发式主链路区分开来
-
-## Baseline C（启发式动态记忆流）说明
+## Proposed（启发式动态记忆流）说明
 - 用途说明：作为 Chapter 06/07 中与 `Baseline A / B / C / Proposed` 对照框架一致的轻量动态记忆方案，对应当前项目默认文本主链路
-- 当前实现口径：`Baseline C` 使用 token overlap relevance、线性 recency 与 role weight 的组合打分，在固定预算下选择较早历史片段并与最近窗口共同送入文本模型
+- 当前实现口径：`Proposed` 使用 token overlap relevance、线性 recency 与 role weight 的组合打分，在固定预算下选择较早历史片段并与最近窗口共同送入文本模型
 - 写作约束：在论文中将其表述为“heuristic dynamic memory stream”；不要将其误写成 embedding / cosine similarity / vector retrieval
+
+## Baseline C（向量检索方案）说明
+- 用途说明：作为 Chapter 06/07 中与 `Baseline A / B / C / Proposed` 对照框架一致的通用 RAG 检索方案，不替代 Figure 4-4 的启发式机制图
+- 当前实现口径：`Baseline C` 使用独立 embedding 检索，从历史消息中按向量相似度召回固定上限的候选片段（当前为 Top-5），再与最近窗口共同送入文本模型
+- 写作约束：在论文中将其表述为“通用 embedding-based retrieval / vector retrieval 方案”；同时注意与当前项目默认启发式主链路区分开来
 
 ## Figure 5-5（叙事输出与结构化状态更新映射图）素材要求
 - 建议文件名：`fig-5-5-state-update-mapping.svg`

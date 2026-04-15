@@ -80,7 +80,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
       },
       physicalStates: {},
       stepsSinceRest: 0,
-      currentImage: undefined
+      currentImage: undefined,
+      currentVideo: undefined,
+      storyboard: []
     },
     options: []
   }))

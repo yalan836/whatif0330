@@ -311,13 +311,13 @@ export function MainGameUI() {
           )}
 
           {/* Options Area */}
-          {options.length > 0 && !gameState.isGameOver && !isGeneratingImage && (
+          {options.length > 0 && !gameState.isGameOver && (
             <div className="px-4 py-2 flex flex-wrap gap-2 justify-center bg-black/20 border-t border-[#d4b595]/10 frosted-glass">
               {options.map((opt, i) => (
                 <button
                   key={i}
                   onClick={() => handleAction(opt)}
-                  disabled={isLoading || isGeneratingImage}
+                  disabled={isLoading}
                   className="px-4 py-1.5 deep-brown-card rounded-full text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <BBCodeRenderer text={opt} />
@@ -337,11 +337,11 @@ export function MainGameUI() {
                 onKeyDown={(e) => e.key === 'Enter' && handleAction(input)}
                 placeholder={UI_STRINGS[gameState.language].whatWillYouDo}
                 className="flex-1 bg-black/40 border border-[#d4b595]/30 rounded-xl px-4 py-3 focus:outline-none focus:border-[#f5e6d3] transition-all cold-white-glow text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={isLoading || isGeneratingImage || gameState.isGameOver}
+                disabled={isLoading || gameState.isGameOver}
               />
               <button 
                 onClick={() => handleAction(input)}
-                disabled={isLoading || isGeneratingImage || !input.trim() || gameState.isGameOver}
+                disabled={isLoading || !input.trim() || gameState.isGameOver}
                 className="p-3 bg-[#d4b595]/20 hover:bg-[#d4b595]/40 disabled:bg-black/20 text-[#f5e6d3] rounded-xl transition-all cold-white-glow disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Send size={20} />

@@ -4,7 +4,7 @@ import { useUIStore } from '../store/uiStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { callAI, generateImage, generateVideo } from '../services/aiService';
 import { buildStartGamePrompt, buildActionPrompt } from '../prompts/gamePrompts';
-import { StoryboardItem, Character, LocationNode, Message } from '../types';
+import { GameState, StoryboardItem, Character, LocationNode, Message } from '../types';
 import { UI_STRINGS } from '../constants';
 
 export function useGameActions() {
@@ -19,6 +19,36 @@ export function useGameActions() {
   const chatEndRef = useRef<HTMLDivElement>(null);
   const prevHpRef = useRef(100);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const sessionRef = useRef(0);
+  const turnSequenceRef = useRef(0);
+  const activeVisualTurnRef = useRef<string | null>(null);
+
+  const invalidateAsyncTasks = () => {
+    sessionRef.current += 1;
+    turnSequenceRef.current = 0;
+    activeVisualTurnRef.current = null;
+  };
+
+  const createTurnId = () => {
+    turnSequenceRef.current += 1;
+    return `session-${sessionRef.current}-turn-${turnSequenceRef.current}`;
+  };
+
+  const isCurrentSession = (sessionId: number) => sessionId === sessionRef.current;
+  const isActiveVisualTurn = (turnId: string) => activeVisualTurnRef.current === turnId;
+
+  const updateStoryboardItem = (
+    prev: GameState,
+    itemId: string,
+    updater: (item: StoryboardItem) => StoryboardItem
+  ) => {
+    const itemIndex = prev.storyboard.findIndex(item => item.id === itemId);
+    if (itemIndex === -1) return prev;
+
+    const updatedStoryboard = [...prev.storyboard];
+    updatedStoryboard[itemIndex] = updater(updatedStoryboard[itemIndex]);
+    return { ...prev, storyboard: updatedStoryboard };
+  };
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -42,6 +72,7 @@ export function useGameActions() {
         abortControllerRef.current.abort();
         abortControllerRef.current = null;
       }
+      invalidateAsyncTasks();
       resetGame();
       resetUI();
       setSetupStep('language');
@@ -54,6 +85,7 @@ export function useGameActions() {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+    invalidateAsyncTasks();
     reweaveGame();
     setInput('');
     setIsGeneratingImage(false);
@@ -94,6 +126,7 @@ export function useGameActions() {
   };
 
   const startGame = async () => {
+    invalidateAsyncTasks();
     setSetupStep('playing');
     setGameState(prev => ({ ...prev, showGuide: true }));
     setIsLoading(true);
@@ -206,6 +239,9 @@ export function useGameActions() {
       setSetupStep('playing');
 
       if (data.next_static_prompt) {
+        const sessionId = sessionRef.current;
+        const introTurnId = createTurnId();
+        activeVisualTurnRef.current = introTurnId;
         setIsGeneratingImage(true);
         generateImage(apiSettings, data.next_static_prompt).then(imageUrl => {
           if (imageUrl) {
@@ -216,6 +252,7 @@ export function useGameActions() {
             else if (complexity === 'Complex Interaction') duration = 5;
 
             const newStoryboardItem: StoryboardItem = {
+              id: introTurnId,
               chapter: 0,
               step: 0,
               imageUrl: imageUrl,
@@ -229,71 +266,59 @@ export function useGameActions() {
             };
 
             const handleImageDone = () => {
-              setGameState(prev => ({ 
-                ...prev, 
-                currentImage: signal.aborted ? prev.currentImage : imageUrl,
+              if (!isCurrentSession(sessionId)) return;
+
+              setGameState(prev => ({
+                ...prev,
+                currentImage: isActiveVisualTurn(introTurnId) && !signal.aborted ? imageUrl : prev.currentImage,
                 storyboard: [...prev.storyboard, newStoryboardItem]
               }));
-              if (!signal.aborted) setIsGeneratingImage(false);
 
               if (apiSettings.videoApiKey && data.video_director) {
                 const vd = data.video_director;
                 const videoPrompt = `Starting from the provided image, [Camera: ${vd.camera_shot.type}, ${vd.camera_shot.pov}, ${vd.camera_shot.movement}, ${vd.camera_shot.angle}]. ${vd.action_instruction}. ${vd.visual_consistency}. ${vd.lighting_change}. High fidelity, cinematically smooth.`;
                 
                 generateVideo(apiSettings, videoPrompt, imageUrl, duration).then(videoUrl => {
+                  if (!isCurrentSession(sessionId)) return;
+
                   if (videoUrl) {
                     setGameState(prev => {
-                      const updatedStoryboard = [...prev.storyboard];
-                      const itemIndex = updatedStoryboard.findIndex(item => 
-                        item.chapter === newStoryboardItem.chapter && item.step === newStoryboardItem.step
-                      );
-                      if (itemIndex !== -1) {
-                        updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl: videoUrl };
+                      let nextState = updateStoryboardItem(prev, introTurnId, item => ({ ...item, videoUrl }));
+                      if (nextState === prev) return prev;
+                      if (isActiveVisualTurn(introTurnId)) {
+                        nextState = { ...nextState, currentVideo: videoUrl };
                       }
-                      return { ...prev, storyboard: updatedStoryboard, currentVideo: videoUrl };
+                      return nextState;
                     });
-                    // UI will handle onEnded to extract frame and set isGeneratingImage(false)
-                  } else {
-                    setGameState(prev => {
-                      const updatedStoryboard = [...prev.storyboard];
-                      const itemIndex = updatedStoryboard.findIndex(item => 
-                        item.chapter === newStoryboardItem.chapter && item.step === newStoryboardItem.step
-                      );
-                      if (itemIndex !== -1) {
-                        updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl: 'failed' };
-                      }
-                      return { ...prev, storyboard: updatedStoryboard };
-                    });
-                    if (!signal.aborted) setIsGeneratingImage(false);
+                    return;
                   }
+
+                  setGameState(prev => updateStoryboardItem(prev, introTurnId, item => ({ ...item, videoUrl: 'failed' })));
+                  if (isActiveVisualTurn(introTurnId) && !signal.aborted) setIsGeneratingImage(false);
                 }).catch(e => {
                   console.error("Background video generation failed", e);
-                  setGameState(prev => {
-                    const updatedStoryboard = [...prev.storyboard];
-                    const itemIndex = updatedStoryboard.findIndex(item => 
-                      item.chapter === newStoryboardItem.chapter && item.step === newStoryboardItem.step
-                    );
-                    if (itemIndex !== -1) {
-                      updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl: 'failed' };
-                    }
-                    return { ...prev, storyboard: updatedStoryboard };
-                  });
-                  if (!signal.aborted) setIsGeneratingImage(false);
+                  if (!isCurrentSession(sessionId)) return;
+
+                  setGameState(prev => updateStoryboardItem(prev, introTurnId, item => ({ ...item, videoUrl: 'failed' })));
+                  if (isActiveVisualTurn(introTurnId) && !signal.aborted) setIsGeneratingImage(false);
                 });
+                return;
               }
+
+              if (isActiveVisualTurn(introTurnId) && !signal.aborted) setIsGeneratingImage(false);
             };
 
             img.onload = handleImageDone;
             img.onerror = handleImageDone;
             img.src = imageUrl;
           } else {
-            if (!signal.aborted) {
+            if (isActiveVisualTurn(introTurnId) && !signal.aborted) {
               setIsGeneratingImage(false);
               addNotification(gameState.language === 'zh' ? '初始场景图像生成失败' : 'Initial scene image generation failed', 'system');
             }
           }
         }).catch(() => {
-          if (!signal.aborted) {
+          if (isActiveVisualTurn(introTurnId) && !signal.aborted) {
             setIsGeneratingImage(false);
             addNotification(gameState.language === 'zh' ? '初始场景图像生成失败' : 'Initial scene image generation failed', 'system');
           }
@@ -528,8 +553,11 @@ export function useGameActions() {
         };
       });
       setOptions(data.options || []);
+      const sessionId = sessionRef.current;
+      const actionTurnId = createTurnId();
 
       if ((data.video_director || apiSettings.videoApiKey) && currentState.currentImage) {
+        activeVisualTurnRef.current = actionTurnId;
         setIsGeneratingImage(true);
         const vd = data.video_director;
         const videoPrompt = vd
@@ -541,6 +569,7 @@ export function useGameActions() {
         else if (complexity === 'Complex Interaction') duration = 5;
 
         const newStoryboardItem: StoryboardItem = {
+          id: actionTurnId,
           chapter: actionChapterForDisplay,
           step: actionStepForDisplay,
           imageUrl: currentState.currentImage, // Will be updated if fallback image is generated
@@ -565,14 +594,14 @@ export function useGameActions() {
           imagePromise = generateImage(apiSettings, data.next_static_prompt).then(imageUrl => {
             if (imageUrl) {
               setGameState(prev => {
-                const updatedStoryboard = [...prev.storyboard];
-                const itemIndex = updatedStoryboard.findIndex(item => 
-                  item.chapter === newStoryboardItem.chapter && item.step === newStoryboardItem.step
-                );
-                if (itemIndex !== -1) {
-                  updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], imageUrl: imageUrl };
+                if (!isCurrentSession(sessionId)) return prev;
+
+                let nextState = updateStoryboardItem(prev, actionTurnId, item => ({ ...item, imageUrl }));
+                if (nextState === prev) return prev;
+                if (isActiveVisualTurn(actionTurnId)) {
+                  nextState = { ...nextState, currentImage: imageUrl };
                 }
-                return { ...prev, currentImage: imageUrl, storyboard: updatedStoryboard };
+                return nextState;
               });
             } else {
               addNotification(gameState.language === 'zh' ? '场景图像生成失败，沿用上一帧' : 'Image generation failed, reusing previous frame', 'system');
@@ -591,49 +620,33 @@ export function useGameActions() {
           videoPromise = imagePromise.then((firstFrameImageUrl) => 
             generateVideo(apiSettings, videoPrompt, firstFrameImageUrl || currentState.currentImage, duration)
           ).then(videoUrl => {
+            if (!isCurrentSession(sessionId)) return null;
+
             if (videoUrl) {
               setGameState(prev => {
-                const updatedStoryboard = [...prev.storyboard];
-                const itemIndex = updatedStoryboard.findIndex(item => 
-                  item.chapter === newStoryboardItem.chapter && item.step === newStoryboardItem.step
-                );
-                if (itemIndex !== -1) {
-                  updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl: videoUrl };
+                let nextState = updateStoryboardItem(prev, actionTurnId, item => ({ ...item, videoUrl }));
+                if (nextState === prev) return prev;
+                if (isActiveVisualTurn(actionTurnId)) {
+                  nextState = { ...nextState, currentVideo: videoUrl };
                 }
-                return { ...prev, storyboard: updatedStoryboard, currentVideo: videoUrl };
+                return nextState;
               });
             } else {
-              setGameState(prev => {
-                const updatedStoryboard = [...prev.storyboard];
-                const itemIndex = updatedStoryboard.findIndex(item => 
-                  item.chapter === newStoryboardItem.chapter && item.step === newStoryboardItem.step
-                );
-                if (itemIndex !== -1) {
-                  updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl: 'failed' };
-                }
-                return { ...prev, storyboard: updatedStoryboard };
-              });
+              setGameState(prev => updateStoryboardItem(prev, actionTurnId, item => ({ ...item, videoUrl: 'failed' })));
             }
             return videoUrl;
           }).catch(e => {
             console.error("Video generation failed", e);
-            setGameState(prev => {
-              const updatedStoryboard = [...prev.storyboard];
-              const itemIndex = updatedStoryboard.findIndex(item => 
-                item.chapter === newStoryboardItem.chapter && item.step === newStoryboardItem.step
-              );
-              if (itemIndex !== -1) {
-                updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl: 'failed' };
-              }
-              return { ...prev, storyboard: updatedStoryboard };
-            });
+            if (!isCurrentSession(sessionId)) return null;
+
+            setGameState(prev => updateStoryboardItem(prev, actionTurnId, item => ({ ...item, videoUrl: 'failed' })));
             return null;
           });
         }
 
         // 3. Handle loading state
         Promise.all([imagePromise, videoPromise]).then(([imageUrl, videoUrl]) => {
-          if (!signal.aborted) {
+          if (isCurrentSession(sessionId) && isActiveVisualTurn(actionTurnId) && !signal.aborted) {
             // If video was generated, UI will handle setting isGeneratingImage(false) when video ends.
             // But if video failed or wasn't requested, we must set it to false here.
             if (!videoUrl) {
@@ -643,10 +656,12 @@ export function useGameActions() {
         });
       } else if (data.next_static_prompt) {
         // Fallback if no video_director
+        activeVisualTurnRef.current = actionTurnId;
         setIsGeneratingImage(true);
         generateImage(apiSettings, data.next_static_prompt).then(imageUrl => {
           if (imageUrl) {
             const newStoryboardItem: StoryboardItem = {
+              id: actionTurnId,
               chapter: currentState.currentChapter,
               step: currentState.currentStep,
               imageUrl: imageUrl,
@@ -656,15 +671,17 @@ export function useGameActions() {
               videoSpec: data.Video_Spec,
               nextStaticPrompt: data.next_static_prompt
             };
-            setGameState(prev => ({ 
-              ...prev, 
-              currentImage: imageUrl,
+            if (!isCurrentSession(sessionId)) return;
+
+            setGameState(prev => ({
+              ...prev,
+              currentImage: isActiveVisualTurn(actionTurnId) ? imageUrl : prev.currentImage,
               storyboard: [...prev.storyboard, newStoryboardItem]
             }));
           }
-          if (!signal.aborted) setIsGeneratingImage(false);
+          if (isCurrentSession(sessionId) && isActiveVisualTurn(actionTurnId) && !signal.aborted) setIsGeneratingImage(false);
         }).catch(() => {
-          if (!signal.aborted) setIsGeneratingImage(false);
+          if (isCurrentSession(sessionId) && isActiveVisualTurn(actionTurnId) && !signal.aborted) setIsGeneratingImage(false);
         });
       }
     } catch (e) {

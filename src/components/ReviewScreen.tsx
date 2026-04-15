@@ -148,7 +148,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ onClose, onVideoRead
           </h3>
           {gameState.storyboard.map((item, index) => (
             <div 
-              key={index} 
+              key={item.id} 
               className="script-item cursor-pointer hover:bg-stone-900/50 p-4 rounded-lg transition-colors border border-transparent hover:border-stone-800"
               onClick={() => {
                 activeScrollRef.current = null; // Disable sync temporarily
@@ -177,7 +177,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ onClose, onVideoRead
           </h3>
           {gameState.storyboard.map((item, index) => (
             <div 
-              key={index} 
+              key={item.id} 
               className="storyboard-item flex gap-8 items-center cursor-pointer group"
               onClick={() => {
                 activeScrollRef.current = null; // Disable sync temporarily

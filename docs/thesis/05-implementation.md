@@ -61,7 +61,7 @@ const scored = candidateHistorical
 const combinedMessages = [...scored, ...recentMessages];
 ```
 
-需要特别说明的是，代码中确实还保留了 `selectEmbeddingRelevantMessages()` 与 `embedTexts()`，但它们服务于实验对照路径，而不是本文默认主线。就代码键名而言，该路径对应 `baseline_c`；就论文中的实验展示命名而言，它对应第 6 章和第 7 章所称的 `Proposed`。该路径在每轮比较中对当前 query 与候选历史执行向量化并按余弦相似度排序，目的是为正式评测提供一条可对照的通用向量检索方案，而非代表线上主流程已经采用向量缓存或向量数据库持久化机制。
+需要特别说明的是，代码中确实还保留了 `selectEmbeddingRelevantMessages()` 与 `embedTexts()`，但它们服务于实验对照路径，而不是本文默认主线。就代码键名而言，该路径对应 `baseline_c`；就论文中的实验展示命名而言，它对应第 6 章和第 7 章所称的 `Baseline C`。该路径在每轮比较中对当前 query 与候选历史执行向量化并按余弦相似度排序，目的是为正式评测提供一条可对照的通用向量检索方案，而非代表线上主流程已经采用向量缓存或向量数据库持久化机制。相对地，论文中的 `Proposed` 对应的是前文展示的启发式动态记忆打分主线。
 
 其次，系统事实并不由自由叙事文本直接决定，而是统一写入 Zustand 状态容器。模型返回结构化字段后，前端通过 `setGameState()` 提交世界规则、地图节点与历史记录，使后续界面渲染和规则判断都以同一份运行时状态为依据：
 
@@ -86,10 +86,11 @@ setGameState(prev => ({
 setOptions(data.options || []);
 ```
 
-最后，多模态链路采用“先写入占位分镜，再异步补全资源”的方式运行。系统先把当前轮次的分镜条目插入 `storyboard`，随后分别等待图像生成与视频轮询，成功后再把 `imageUrl` 与 `videoUrl` 回填到对应条目中：
+最后，多模态链路采用“先提交文本与状态，再异步补齐局部媒体资产”的方式运行。实现上，系统先为当前轮次创建带唯一标识的 `storyboard` 项，再把图像与视频结果定点回填到该项，而不是把晚到结果直接覆盖为新的全局前台状态：
 
 ```ts
 const newStoryboardItem: StoryboardItem = {
+  id: actionTurnId,
   chapter: actionChapterForDisplay,
   step: actionStepForDisplay,
   imageUrl: currentState.currentImage,
@@ -105,20 +106,22 @@ setGameState(prev => ({
 }));
 
 generateVideo(apiSettings, videoPrompt, firstFrameImageUrl, duration).then(videoUrl => {
-  if (videoUrl) {
-    setGameState(prev => {
-      const updatedStoryboard = [...prev.storyboard];
-      updatedStoryboard[itemIndex] = { ...updatedStoryboard[itemIndex], videoUrl };
-      return { ...prev, storyboard: updatedStoryboard, currentVideo: videoUrl };
-    });
-  }
+  if (!isCurrentSession(sessionId)) return null;
+  if (!videoUrl) return null;
+  setGameState(prev => {
+    let nextState = updateStoryboardItem(prev, actionTurnId, item => ({ ...item, videoUrl }));
+    if (isActiveVisualTurn(actionTurnId)) {
+      nextState = { ...nextState, currentVideo: videoUrl };
+    }
+    return nextState;
+  });
 });
 ```
 
-上述三段代码共同对应了本文实现层的核心闭环：历史事件先被动态检索并压缩回注，随后模型输出的结构化结果被提交为系统事实，最后图像与视频资源以异步回填方式补全到同一分镜记录中。
+这里的关键不在于使用 Promise 本身，而在于把异步写入限制为“所属分镜项”这一局部提交单元，并以会话失效和当前视觉回合约束隔离晚到结果。由此，旧回合媒体任务在后续轮次开始后即使返回，也只补齐对应历史分镜，而不会覆盖新的 `currentImage/currentVideo`。因此，系统实现的不是无约束的异步回调拼接，而是一种面向单状态树叙事交互的轻量级时序安全机制：文本主链路优先推进，媒体资产后台补齐，局部回填与前台写权限约束共同用于降低异步失配与乱序覆盖风险。
 
 ## 5.2 Development Environment and Tools
-实现环境采用统一的 JavaScript/TypeScript 工具链，以降低跨层集成复杂度。运行时以 Node.js 驱动，前后端统一在 Next.js App Router 架构下组织，状态管理与业务编排由前端控制层和集中状态容器共同完成；外部模型调用通过服务封装与路由代理分层处理，以保证鉴权边界清晰和失败路径可控。为保证复现一致性，开发与验证均在同一项目代码基线下进行，并通过结构化日志验证修复是否产生预期行为变化。
+实现环境采用统一的 JavaScript/TypeScript 工具链，以降低跨层集成复杂度。运行时以 Node.js 驱动，前后端统一在 Next.js App Router 架构下组织，状态管理与业务编排由前端控制层和集中状态容器共同完成；外部模型调用通过服务封装与路由代理分层处理，以保证鉴权边界清晰和失败路径可控。为保证复现一致性，开发与验证均在同一项目代码基线下进行，并通过结构化日志检查修复是否带来与预期一致的行为变化。
 
 *Table 5-1. Development environment and toolchain.*
 

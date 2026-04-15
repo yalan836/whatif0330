@@ -50,6 +50,7 @@ export interface VideoDirector {
 }
 
 export interface StoryboardItem {
+  id: string;
   chapter: number;
   step: number;
   imageUrl: string;

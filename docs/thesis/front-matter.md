@@ -15,11 +15,12 @@
 - 2.3 Gaps in Current Knowledge
 - Chapter 03 Research Methodology
 - 3.1 Research Design
-- 3.2 Data Collection
-- 3.2.1 Experiments
-- 3.3 Data Analysis
-- 3.4 Threats to Validity
-- 3.5 Validation Strategy and Experiment Design
+- 3.2 Research Philosophy and Strategy
+- 3.3 Data Collection
+- 3.3.1 Experiments
+- 3.4 Data Analysis
+- 3.5 Threats to Validity
+- 3.6 Validation Strategy and Experiment Design
 - Chapter 04 System Design
 - 4.1 Theory-to-Design Mapping
 - 4.2 System Architecture and Design

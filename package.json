@@ -15,6 +15,8 @@
     "test:concurrency:server": "tsx scripts/testing/runStaticTextServer.ts",
     "test:ablation": "tsx scripts/testing/runAblationMain.ts",
     "test:drift": "tsx scripts/testing/runDriftBenchmarkMain.ts",
+    "test:judge:prepare": "tsx scripts/testing/runJudgeCalibrationPrep.ts",
+    "test:judge:score": "tsx scripts/testing/runJudgeCalibrationScore.ts",
     "test:weights": "tsx scripts/testing/runWeightSensitivity.ts",
     "test:regression": "tsx scripts/testing/runRegressionMain.ts",
     "test:survey:init": "tsx scripts/testing/initSurveyTemplateMain.ts"
