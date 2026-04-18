@@ -6,119 +6,15 @@
 在实现层，系统首先通过统一日志口径记录输入、输出、状态变化与异常路径，以支撑回放分析和实验复核；同时采用文本先返回、图像与视频异步回填的多模态处理方式，避免慢链路任务阻塞主交互。对于长上下文治理，系统在保留最近窗口的同时对较早历史进行启发式召回与回注，以在有限上下文预算下保留关键约束信息。运行时状态则始终以结构化字段为准，自由叙事文本只承担展示作用，不直接覆写库存、地图、HP 等系统事实。结局后的回顾旅程界面进一步汇总分镜、图像与视频结果，用于支持整段互动过程的回放与复查。
 
 ### Core Implementation Evidence
-下面给出与本文方法直接对应的三段核心实现代码节选。它们分别对应动态记忆打分、结构化状态提交以及多模态异步回填三条关键链路。
+为避免大段实现节选打断正文论证，和本文方法直接对应的代码片段统一移至 Appendix G；本节仅保留机制层说明，并在需要时指向附录中的可复核实现证据。
 
-首先，本文默认主线采用的不是纯向量召回，而是启发式动态记忆打分函数。系统对候选历史同时计算 token overlap 近似的相关性、基于消息位置的新近度，以及按消息角色设置的附加权重，再组合为最终分值：
-
-```ts
-function computeImportanceScore(
-  message: Message,
-  lastUserMessage: Message,
-  totalMessages: number,
-  index: number,
-  scoring?: TextRequest["retrievalScoring"]
-) {
-  const messageTokens = new Set(tokenize(message.content));
-  const userTokens = tokenize(lastUserMessage.content);
-  const overlap = userTokens.filter((token) => messageTokens.has(token)).length;
-  const relevance = userTokens.length > 0 ? overlap / userTokens.length : 0;
-  const recency = totalMessages > 1 ? index / (totalMessages - 1) : 1;
-  const relevanceWeight = Number.isFinite(scoring?.relevanceWeight) ? Number(scoring?.relevanceWeight) : 0.6;
-  const recencyWeight = Number.isFinite(scoring?.recencyWeight) ? Number(scoring?.recencyWeight) : 0.25;
-  const roleFactorWeight = Number.isFinite(scoring?.roleFactorWeight) ? Number(scoring?.roleFactorWeight) : 0.15;
-  const roleWeights = scoring?.roleWeights || {};
-  const roleWeight =
-    typeof roleWeights[message.role] === "number"
-      ? Number(roleWeights[message.role])
-      : message.role === "assistant"
-        ? 0.55
-        : message.role === "user"
-          ? 0.7
-          : 0.25;
-  return relevance * relevanceWeight + recency * recencyWeight + roleWeight * roleFactorWeight;
-}
-```
-
-对应地，文本主链路会对候选历史执行评分、降序排序、Top-K 筛选与按时间重排，再与最近窗口共同拼接为最终输入。这一步把第四章中的“相关性 + 新近度 + 角色权重”真正接到了运行入口：
-
-```ts
-const scored = candidateHistorical
-  .map((message, index) => ({
-    message,
-    score: computeImportanceScore(
-      message,
-      lastUserMessage,
-      candidateHistorical.length,
-      index,
-      body.retrievalScoring
-    ),
-  }))
-  .sort((a, b) => b.score - a.score)
-  .slice(0, safeRagLimit)
-  .sort((a, b) => a.message.timestamp - b.message.timestamp)
-  .map((item) => item.message);
-
-const combinedMessages = [...scored, ...recentMessages];
-```
+首先，在长上下文治理上，本文默认主线采用的不是纯向量召回，而是启发式动态记忆打分。系统对候选历史同时计算 token overlap 近似的相关性、基于消息位置的新近度，以及按消息角色设置的附加权重，再组合为最终分值；随后对候选历史执行评分、降序排序、Top-K 筛选与按时间重排，再与最近窗口共同拼接为最终输入。由此，第四章提出的“相关性 + 新近度 + 角色权重”并非停留在概念层，而是被直接落实为运行入口中的历史选择机制。对应实现节选见 Appendix G.1。
 
 需要特别说明的是，代码中确实还保留了 `selectEmbeddingRelevantMessages()` 与 `embedTexts()`，但它们服务于实验对照路径，而不是本文默认主线。就代码键名而言，该路径对应 `baseline_c`；就论文中的实验展示命名而言，它对应第 6 章和第 7 章所称的 `Baseline C`。该路径在每轮比较中对当前 query 与候选历史执行向量化并按余弦相似度排序，目的是为正式评测提供一条可对照的通用向量检索方案，而非代表线上主流程已经采用向量缓存或向量数据库持久化机制。相对地，论文中的 `Proposed` 对应的是前文展示的启发式动态记忆打分主线。
 
-其次，系统事实并不由自由叙事文本直接决定，而是统一写入 Zustand 状态容器。模型返回结构化字段后，前端通过 `setGameState()` 提交世界规则、地图节点与历史记录，使后续界面渲染和规则判断都以同一份运行时状态为依据：
+其次，系统事实并不由自由叙事文本直接决定，而是统一写入 Zustand 状态容器。模型返回结构化字段后，前端将世界规则、地图节点、当前位置与历史记录提交到同一份运行时状态，使后续界面渲染、规则判断与交互推进均以结构化状态为准，而不是让自由文本直接覆写系统事实。这样处理的结果是，叙事文本负责表达，状态容器负责裁定，系统事实来源因此保持单一且可追踪。对应实现节选见 Appendix G.2。
 
-```ts
-setGameState(prev => ({
-  ...prev,
-  world: { ...prev.world!, rules: data.rules },
-  mapNodes: data.map_nodes || [],
-  mapEdges: data.map_edges || [],
-  currentLocationId:
-    data.map_nodes?.find((n: any) => n.status === 'current')?.id || '',
-  history: [
-    ...prev.history,
-    {
-      id: 'start',
-      role: 'assistant',
-      content: data.scene,
-      timestamp: Date.now()
-    }
-  ]
-}));
-setOptions(data.options || []);
-```
-
-最后，多模态链路采用“先提交文本与状态，再异步补齐局部媒体资产”的方式运行。实现上，系统先为当前轮次创建带唯一标识的 `storyboard` 项，再把图像与视频结果定点回填到该项，而不是把晚到结果直接覆盖为新的全局前台状态：
-
-```ts
-const newStoryboardItem: StoryboardItem = {
-  id: actionTurnId,
-  chapter: actionChapterForDisplay,
-  step: actionStepForDisplay,
-  imageUrl: currentState.currentImage,
-  text: data.narrative,
-  actionText: videoPrompt,
-  nextStaticPrompt: data.next_static_prompt,
-  videoUrl: apiSettings.videoApiKey ? 'pending' : undefined
-};
-
-setGameState(prev => ({
-  ...prev,
-  storyboard: [...prev.storyboard, newStoryboardItem]
-}));
-
-generateVideo(apiSettings, videoPrompt, firstFrameImageUrl, duration).then(videoUrl => {
-  if (!isCurrentSession(sessionId)) return null;
-  if (!videoUrl) return null;
-  setGameState(prev => {
-    let nextState = updateStoryboardItem(prev, actionTurnId, item => ({ ...item, videoUrl }));
-    if (isActiveVisualTurn(actionTurnId)) {
-      nextState = { ...nextState, currentVideo: videoUrl };
-    }
-    return nextState;
-  });
-});
-```
-
-这里的关键不在于使用 Promise 本身，而在于把异步写入限制为“所属分镜项”这一局部提交单元，并以会话失效和当前视觉回合约束隔离晚到结果。由此，旧回合媒体任务在后续轮次开始后即使返回，也只补齐对应历史分镜，而不会覆盖新的 `currentImage/currentVideo`。因此，系统实现的不是无约束的异步回调拼接，而是一种面向单状态树叙事交互的轻量级时序安全机制：文本主链路优先推进，媒体资产后台补齐，局部回填与前台写权限约束共同用于降低异步失配与乱序覆盖风险。
+最后，多模态链路采用“先提交文本与状态，再异步补齐局部媒体资产”的方式运行。实现上，系统先为当前轮次创建带唯一标识的 `storyboard` 项，再把图像与视频结果定点回填到该项，而不是把晚到结果直接覆盖为新的全局前台状态。这里的关键不在于使用 Promise 本身，而在于把异步写入限制为“所属分镜项”这一局部提交单元，并以会话失效和当前视觉回合约束隔离晚到结果。由此，旧回合媒体任务在后续轮次开始后即使返回，也只补齐对应历史分镜，而不会覆盖新的 `currentImage/currentVideo`。因此，系统实现的不是无约束的异步回调拼接，而是一种面向单状态树叙事交互的轻量级时序安全机制：文本主链路优先推进，媒体资产后台补齐，局部回填与前台写权限约束共同用于降低异步失配与乱序覆盖风险。对应实现节选见 Appendix G.3。
 
 ## 5.2 Development Environment and Tools
 实现环境采用统一的 JavaScript/TypeScript 工具链，以降低跨层集成复杂度。运行时以 Node.js 驱动，前后端统一在 Next.js App Router 架构下组织，状态管理与业务编排由前端控制层和集中状态容器共同完成；外部模型调用通过服务封装与路由代理分层处理，以保证鉴权边界清晰和失败路径可控。为保证复现一致性，开发与验证均在同一项目代码基线下进行，并通过结构化日志检查修复是否带来与预期一致的行为变化。

@@ -52,6 +52,7 @@
 - 8.2 Discussion of Potential Improvements and Future Work
 - 8.3 Personal Reflection on the Project Experience and Lessons Learned
 - 8.4 Project Management Reflection
+- 8.4.1 Project Plan, Supervisions, and Work Consistency
 - 8.5 Risk Management
 - Chapter 09 Conclusion
 - 9.1 Contributions
@@ -70,6 +71,7 @@
 - Figure 6-2. Coverage map linking research questions, hypotheses, metrics, and data sources.
 - Figure 7-1. Mean latency across single-response test slices.
 - Figure 7-2. Context-window growth trend under increasing round gaps.
+- Figure 8-1. Stage-based Gantt chart of the actual project execution timeline.
 ### Tables
 - Table 4-1. Theory-to-design mapping from interactive narrative literature to system-level constraints.
 - Table 5-1. Development Environment and Toolchain.

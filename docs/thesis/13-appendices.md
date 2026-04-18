@@ -234,6 +234,124 @@
 | 多模型跨模态编排 | [5] | 不同模型和工具如何在统一控制层下协作 | 证明跨模态协同和任务拆解可以被系统化组织 | 重点在工具编排，不直接解决长轮叙事中的状态保持与异步链路一致性 |
 | 系统工程与运行治理 | [2][3][4] | 基础模型系统如何设计架构边界、监控、评估与治理闭环 | 支撑把长上下文治理、日志与恢复能力视为系统级研究对象 | 偏通用 AI/ML 系统治理，未落到互动叙事专域的结构约束和记忆选择问题 |
 
+## G. Core Implementation Excerpts
+为避免第 `5.1` 节正文被大段代码节选打断，本附录集中保留与实现细节直接对应的三段核心代码片段。它们分别对应启发式动态记忆打分与筛选、结构化状态提交，以及多模态异步回填三条关键链路，用于支撑正文中的机制性描述与实现可复核性。
+
+### G.1 Heuristic Memory Scoring and Candidate Selection
+正文第 `5.1` 节指出，本文默认主线并非纯向量召回，而是基于 token overlap 近似相关性、线性新近度与角色权重的启发式动态记忆打分。下面两段代码对应这一机制的分值计算与候选历史筛选流程：
+
+```ts
+function computeImportanceScore(
+  message: Message,
+  lastUserMessage: Message,
+  totalMessages: number,
+  index: number,
+  scoring?: TextRequest["retrievalScoring"]
+) {
+  const messageTokens = new Set(tokenize(message.content));
+  const userTokens = tokenize(lastUserMessage.content);
+  const overlap = userTokens.filter((token) => messageTokens.has(token)).length;
+  const relevance = userTokens.length > 0 ? overlap / userTokens.length : 0;
+  const recency = totalMessages > 1 ? index / (totalMessages - 1) : 1;
+  const relevanceWeight = Number.isFinite(scoring?.relevanceWeight) ? Number(scoring?.relevanceWeight) : 0.6;
+  const recencyWeight = Number.isFinite(scoring?.recencyWeight) ? Number(scoring?.recencyWeight) : 0.25;
+  const roleFactorWeight = Number.isFinite(scoring?.roleFactorWeight) ? Number(scoring?.roleFactorWeight) : 0.15;
+  const roleWeights = scoring?.roleWeights || {};
+  const roleWeight =
+    typeof roleWeights[message.role] === "number"
+      ? Number(roleWeights[message.role])
+      : message.role === "assistant"
+        ? 0.55
+        : message.role === "user"
+          ? 0.7
+          : 0.25;
+  return relevance * relevanceWeight + recency * recencyWeight + roleWeight * roleFactorWeight;
+}
+```
+
+```ts
+const scored = candidateHistorical
+  .map((message, index) => ({
+    message,
+    score: computeImportanceScore(
+      message,
+      lastUserMessage,
+      candidateHistorical.length,
+      index,
+      body.retrievalScoring
+    ),
+  }))
+  .sort((a, b) => b.score - a.score)
+  .slice(0, safeRagLimit)
+  .sort((a, b) => a.message.timestamp - b.message.timestamp)
+  .map((item) => item.message);
+
+const combinedMessages = [...scored, ...recentMessages];
+```
+
+代码中确实还保留了 `selectEmbeddingRelevantMessages()` 与 `embedTexts()`，但它们服务于实验对照路径，而不是本文默认主线。就代码键名而言，该路径对应 `baseline_c`；就论文中的实验展示命名而言，它对应第 6 章和第 7 章所称的 `Baseline C`。相对地，论文中的 `Proposed` 对应的是这里展示的启发式动态记忆打分主线。
+
+### G.2 Structured Runtime State Commit
+正文第 `5.1` 节进一步强调，系统事实并不由自由叙事文本直接裁定，而是写入统一的 Zustand 状态容器。下面代码对应结构化字段提交到运行时状态树的核心过程：
+
+```ts
+setGameState(prev => ({
+  ...prev,
+  world: { ...prev.world!, rules: data.rules },
+  mapNodes: data.map_nodes || [],
+  mapEdges: data.map_edges || [],
+  currentLocationId:
+    data.map_nodes?.find((n: any) => n.status === 'current')?.id || '',
+  history: [
+    ...prev.history,
+    {
+      id: 'start',
+      role: 'assistant',
+      content: data.scene,
+      timestamp: Date.now()
+    }
+  ]
+}));
+setOptions(data.options || []);
+```
+
+该实现表明，世界规则、地图结构、当前位置和历史记录被统一写入同一份结构化状态，从而保证后续界面渲染与规则判断拥有单一事实来源。
+
+### G.3 Asynchronous Storyboard Backfill
+正文第 `5.1` 节最后讨论的是多模态链路中的异步回填机制。下面代码显示，系统先创建带唯一标识的 `storyboard` 项，再将晚到的媒体结果定点回填到所属分镜，而不是直接覆盖新的前台视觉状态：
+
+```ts
+const newStoryboardItem: StoryboardItem = {
+  id: actionTurnId,
+  chapter: actionChapterForDisplay,
+  step: actionStepForDisplay,
+  imageUrl: currentState.currentImage,
+  text: data.narrative,
+  actionText: videoPrompt,
+  nextStaticPrompt: data.next_static_prompt,
+  videoUrl: apiSettings.videoApiKey ? 'pending' : undefined
+};
+
+setGameState(prev => ({
+  ...prev,
+  storyboard: [...prev.storyboard, newStoryboardItem]
+}));
+
+generateVideo(apiSettings, videoPrompt, firstFrameImageUrl, duration).then(videoUrl => {
+  if (!isCurrentSession(sessionId)) return null;
+  if (!videoUrl) return null;
+  setGameState(prev => {
+    let nextState = updateStoryboardItem(prev, actionTurnId, item => ({ ...item, videoUrl }));
+    if (isActiveVisualTurn(actionTurnId)) {
+      nextState = { ...nextState, currentVideo: videoUrl };
+    }
+    return nextState;
+  });
+});
+```
+
+其核心不在于异步调用本身，而在于把写入范围限制为“所属分镜项”这一局部提交单元，并通过会话与当前视觉回合约束隔离晚到结果，从而降低异步失配与乱序覆盖风险。
+
 ## 完成状态
 - [x] 补充材料齐全
 - [ ] 伦理信息完整
