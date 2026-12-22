@@ -73,55 +73,9 @@ $$
 ![Figure 4-2. Logic flow of state-priority prompting, structured validation, and asynchronous multimodal fill-back.](../images/Figure%204-2.%20Logic%20flow%20of%20state-priority%20prompting,%20structured%20validation,%20and%20asynchronous%20multimodal%20fill-back.png)
 *Figure 4-2. Logic flow of state-priority prompting, structured validation, and asynchronous multimodal fill-back.*
 
-对应的伪代码可概括为：
-
-```text
-Algorithm 4-1 Memory Selection and Runtime Commit
-Require:
-    M: Array<Message>              // complete message stream
-    q: Message                     // latest user query
-    X: HashMap<String, Any>        // current state snapshot
-    L: Integer                     // recent-window size
-    K: Integer                     // recall budget
-Ensure:
-    C: Array<Message | StateSnapshot>
-    U: HashMap<String, Any>        // validated structured runtime updates
-
-R_recent <- last L messages of M
-H <- remaining historical messages
-Scored <- empty Array<HashMap{message: Message, score: Float}>
-
-for each h in H do
-    r <- ComputeRelevance(h, q)
-    i <- ComputeRecency(h)
-    s <- ComputeRoleWeight(h)
-    score <- w1 * r + w2 * i + w3 * s
-    append {message: h, score: score} to Scored
-end for
-
-sort Scored by score in descending order
-Selected <- TopK(Scored, K)
-sort Selected by message.timestamp in ascending order
-C <- ComposeContext(X, Selected, R_recent)
-
-y <- CallTextModel(C)
-U <- ParseStructuredOutput(y)
-
-// validate rule-constrained state transitions before commit,
-// e.g., whether the character can move to the target node and
-// whether referenced inventory items or map objects already exist
-if Validate(U, X) then
-    Commit(U)
-    LaunchAsyncImageVideoGeneration()
-    FillBackStoryboardMedia()
-else
-    RejectOrRollbackToPreviousValidState()
-end if
-```
+为避免算法式节选打断设计章节的论证节奏，伪代码版本统一移至 Appendix G.4；本节仅保留流程层说明。就运行顺序而言，系统首先从完整消息流中划分最近窗口与较早历史，再对候选历史逐条计算相关性、新近度与角色权重，并据此形成综合分值；随后，系统按分值降序保留少量高分历史，再按时间顺序重排，并与状态快照、最近窗口共同组装为最终上下文。文本模型返回后，系统只解析并提交通过校验的结构化状态增量，而图像与视频链路则以后台任务形式回填到同一轮的分镜记录中。对应的伪代码化表达见 Appendix G.4。
 
 复杂度说明：设历史候选数为 `N = |H|`，召回上限为 `K`。评分遍历为 `O(N)`；按分数排序为 `O(N log N)`；取 Top-`K` 后按时间重排为 `O(K log K)`。因此，记忆选择主流程的时间复杂度为 `O(N log N + K log K)`，当 `K << N` 时可近似视为 `O(N log N)`；额外空间复杂度为 `O(N)`。外部模型调用与多模态异步回填的网络等待时间不计入上述算法复杂度。
-
-在逻辑层面，该流程意味着：输入消息流后，系统先划分最近窗口与候选历史；再对候选历史计算分值、执行降序排序并保留前 $K$ 条；随后按时间顺序重排，并与状态快照、最近窗口共同组成最终上下文。文本模型返回后，系统只解析并提交通过校验的结构化状态增量，而图像与视频链路则以异步方式回填到同一轮的分镜记录中。
 
 ### 4.5.2 Mapping from Formula to Implementation
 在实现层，前述评分公式被落实为一条启发式记忆选择流程：系统首先对历史候选记忆计算综合分值，该分值由词项重合程度、时间位置以及消息角色权重共同决定；随后按照分值进行排序并保留前若干条候选，再与最近交互窗口及状态快照共同组装为模型输入。由此，公式中的各项变量并非停留在分析层，而是直接对应到运行时的候选评估、筛选与上下文构造过程之中。就实验设定而言，本文的 `Proposed` 即建立在这一“加权评分排序”机制之上的动态记忆路径，而非独立的向量检索分支。

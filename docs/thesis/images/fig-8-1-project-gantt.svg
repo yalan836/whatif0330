@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 350" width="100%" height="100%">
+  <style>
+    .grid-line { stroke: #e0e0e0; stroke-width: 1; }
+    .month-line { stroke: #bdbdbd; stroke-width: 2; }
+    .text-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; fill: #333; }
+    .text-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 18px; font-weight: bold; fill: #222; }
+    .bar { fill: #5b9bd5; rx: 4; ry: 4; }
+    .bar-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #fff; font-weight: 500; }
+    .stage-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; fill: #333; font-weight: 500; }
+  </style>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="#ffffff" />
+
+  <!-- Title -->
+  <text x="450" y="30" text-anchor="middle" class="text-title">Actual Project Execution Timeline</text>
+
+  <!-- Timeline Header Background -->
+  <rect x="300" y="50" width="560" height="30" fill="#f5f5f5" />
+
+  <!-- Months -->
+  <text x="370" y="70" text-anchor="middle" class="text-label">Jan 2026</text>
+  <text x="510" y="70" text-anchor="middle" class="text-label">Feb 2026</text>
+  <text x="650" y="70" text-anchor="middle" class="text-label">Mar 2026</text>
+  <text x="790" y="70" text-anchor="middle" class="text-label">Apr 2026</text>
+
+  <!-- Grid Lines -->
+  <line x1="300" y1="50" x2="300" y2="320" class="month-line" />
+  <line x1="440" y1="50" x2="440" y2="320" class="month-line" />
+  <line x1="580" y1="50" x2="580" y2="320" class="month-line" />
+  <line x1="720" y1="50" x2="720" y2="320" class="month-line" />
+  <line x1="860" y1="50" x2="860" y2="320" class="month-line" />
+
+  <!-- Week lines (faint) -->
+  <!-- Jan -->
+  <line x1="335" y1="80" x2="335" y2="320" class="grid-line" />
+  <line x1="370" y1="80" x2="370" y2="320" class="grid-line" />
+  <line x1="405" y1="80" x2="405" y2="320" class="grid-line" />
+  <!-- Feb -->
+  <line x1="475" y1="80" x2="475" y2="320" class="grid-line" />
+  <line x1="510" y1="80" x2="510" y2="320" class="grid-line" />
+  <line x1="545" y1="80" x2="545" y2="320" class="grid-line" />
+  <!-- Mar -->
+  <line x1="615" y1="80" x2="615" y2="320" class="grid-line" />
+  <line x1="650" y1="80" x2="650" y2="320" class="grid-line" />
+  <line x1="685" y1="80" x2="685" y2="320" class="grid-line" />
+  <!-- Apr -->
+  <line x1="755" y1="80" x2="755" y2="320" class="grid-line" />
+  <line x1="790" y1="80" x2="790" y2="320" class="grid-line" />
+  <line x1="825" y1="80" x2="825" y2="320" class="grid-line" />
+
+  <!-- Horizontal separator for header -->
+  <line x1="20" y1="80" x2="860" y2="80" class="month-line" />
+
+  <!-- Rows -->
+  <line x1="20" y1="140" x2="860" y2="140" class="grid-line" />
+  <line x1="20" y1="200" x2="860" y2="200" class="grid-line" />
+  <line x1="20" y1="260" x2="860" y2="260" class="grid-line" />
+  <line x1="20" y1="320" x2="860" y2="320" class="month-line" />
+
+  <!-- Stage Labels -->
+  <text x="280" y="115" text-anchor="end" class="stage-label">Stage 1: Project Initiation</text>
+  <text x="280" y="175" text-anchor="end" class="stage-label">Stage 2: Research &amp; Prototyping</text>
+  <text x="280" y="235" text-anchor="end" class="stage-label">Stage 3: Implementation &amp; Convergence</text>
+  <text x="280" y="295" text-anchor="end" class="stage-label">Stage 4: Deployment &amp; Testing</text>
+
+  <!-- Stage 1 Bar: Jan W4 -->
+  <rect x="405" y="95" width="35" height="30" class="bar" />
+
+  <!-- Stage 2 Bar: Feb W1 - W4 -->
+  <rect x="440" y="155" width="140" height="30" class="bar" />
+
+  <!-- Stage 3 Bar: Mar W1 - W4 -->
+  <rect x="580" y="215" width="140" height="30" class="bar" />
+
+  <!-- Stage 4 Bar: Mar W4 - Apr W2 -->
+  <rect x="685" y="275" width="105" height="30" class="bar" />
+
+</svg>

@@ -352,6 +352,55 @@ generateVideo(apiSettings, videoPrompt, firstFrameImageUrl, duration).then(video
 
 其核心不在于异步调用本身，而在于把写入范围限制为“所属分镜项”这一局部提交单元，并通过会话与当前视觉回合约束隔离晚到结果，从而降低异步失配与乱序覆盖风险。
 
+### G.4 Pseudocode of the Memory-Selection Pipeline
+为避免第 `4.5.1` 节正文出现大段算法式节选，本附录进一步保留对应的伪代码表达，用于展示“记忆选择 - 上下文组装 - 结构化校验 - 异步回填”这一运行流程的抽象执行顺序。
+
+```text
+Algorithm 4-1 Memory Selection and Runtime Commit
+Require:
+    M: Array<Message>              // complete message stream
+    q: Message                     // latest user query
+    X: HashMap<String, Any>        // current state snapshot
+    L: Integer                     // recent-window size
+    K: Integer                     // recall budget
+Ensure:
+    C: Array<Message | StateSnapshot>
+    U: HashMap<String, Any>        // validated structured runtime updates
+
+R_recent <- last L messages of M
+H <- remaining historical messages
+Scored <- empty Array<HashMap{message: Message, score: Float}>
+
+for each h in H do
+    r <- ComputeRelevance(h, q)
+    i <- ComputeRecency(h)
+    s <- ComputeRoleWeight(h)
+    score <- w1 * r + w2 * i + w3 * s
+    append {message: h, score: score} to Scored
+end for
+
+sort Scored by score in descending order
+Selected <- TopK(Scored, K)
+sort Selected by message.timestamp in ascending order
+C <- ComposeContext(X, Selected, R_recent)
+
+y <- CallTextModel(C)
+U <- ParseStructuredOutput(y)
+
+// validate rule-constrained state transitions before commit,
+// e.g., whether the character can move to the target node and
+// whether referenced inventory items or map objects already exist
+if Validate(U, X) then
+    Commit(U)
+    LaunchAsyncImageVideoGeneration()
+    FillBackStoryboardMedia()
+else
+    RejectOrRollbackToPreviousValidState()
+end if
+```
+
+该伪代码不是对全部工程细节的逐行展开，而是对设计章节中核心处理阶段的抽象压缩，用于帮助读者把公式层、流程层与实现层对应起来。
+
 ## 完成状态
 - [x] 补充材料齐全
 - [ ] 伦理信息完整
